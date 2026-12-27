@@ -1,0 +1,56 @@
+#!/bin/sh
+set -e
+
+MODULE="acer-control-center"
+VERSION="1.0.0"
+
+case "$1" in
+    remove|purge|0)
+        # Ensure LEDs are off and modules unloaded in case prerm was skipped
+        for p in /sys/class/leds/*kbd_backlight*/brightness; do
+            if [ -w "${p}" ]; then
+                echo 0 > "${p}" 2>/dev/null || true
+            fi
+        done
+
+        if command -v modprobe >/dev/null 2>&1; then
+            for mod in tuxedo_io uniwill_wmi clevo_wmi clevo_acpi tuxedo_keyboard; do
+                modprobe -r "${mod}" >/dev/null 2>&1 || true
+            done
+        fi
+
+        # Remove stray kernel module files left by DKMS or manual builds
+        for mod in tuxedo_keyboard clevo_wmi clevo_acpi tuxedo_io uniwill_wmi; do
+            find /lib/modules -name "${mod}.ko*" -delete >/dev/null 2>&1 || true
+        done
+
+        rm -rf "/usr/src/${MODULE}-${VERSION}" >/dev/null 2>&1 || true
+
+        if [ "$1" = "purge" ] || [ "$1" = "0" ]; then
+            rm -f /etc/modprobe.d/tuxedo_keyboard.conf \
+                  /etc/modules-load.d/acer-control-center.conf \
+                  /lib/udev/rules.d/99-clevo-backlight.rules \
+                  /usr/share/applications/io.github.shrey457.AcerControlCenter.desktop \
+                  /usr/share/metainfo/io.github.shrey457.AcerControlCenter.metainfo.xml \
+                  /usr/share/icons/hicolor/scalable/apps/io.github.shrey457.AcerControlCenter.svg \
+                  /usr/share/icons/hicolor/scalable/apps/acer-control-center.svg \
+                  /usr/share/icons/hicolor/scalable/status/acer-control-center-symbolic.svg \
+                  >/dev/null 2>&1 || true
+        fi
+
+        if command -v depmod >/dev/null 2>&1; then
+            depmod -a >/dev/null 2>&1 || true
+        fi
+        if command -v udevadm >/dev/null 2>&1; then
+            udevadm control --reload-rules >/dev/null 2>&1 || true
+        fi
+        if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+            gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+        fi
+        if command -v update-desktop-database >/dev/null 2>&1; then
+            update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+exit 0

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.shrey457.AcerControlCenter</id>
+  <name>Acer Control Center</name>
+  <summary>Unified fan control, thermal curves, and RGB keyboard backlight for Acer and Clevo laptops</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <developer id="io.github.shrey457">
+    <name>Shreyash</name>
+  </developer>
+
+  <description>
+    <p>
+      Acer Control Center combines dual-fan Embedded Controller (EC) thermal
+      management and Clevo RGB keyboard backlight control into a single fast,
+      lightweight C and GTK4 desktop app.
+    </p>
+    <ul>
+      <li>Live CPU and GPU temperature gauges with fan duty and RPM readouts</li>
+      <li>Automatic, Maximum, Quiet (Zero-RPM), and Manual fan modes with 60-second trend chart</li>
+      <li>Editable 6-point thermal curve with Silent, Balanced, and Aggressive presets</li>
+      <li>15 standard OEM keyboard backlight colors with live key preview, brightness slider, and instant power toggle</li>
+      <li>Adapts to light and dark themes across GNOME, KDE Plasma, Cinnamon, XFCE, and Wayland compositors</li>
+      <li>Unified command-line mode for scripting and custom shortcuts</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.shrey457.AcerControlCenter.desktop</launchable>
+  <icon type="stock">io.github.shrey457.AcerControlCenter</icon>
+
+  <url type="homepage">https://github.com/shrey457/Acer-Control-Center</url>
+  <url type="bugtracker">https://github.com/shrey457/Acer-Control-Center/issues</url>
+
+  <categories>
+    <category>Settings</category>
+    <category>HardwareSettings</category>
+    <category>System</category>
+    <category>Utility</category>
+  </categories>
+
+  <releases>
+    <release version="1.0.0" date="2026-12-27">
+      <description>
+        <p>Initial unified release combining dual-fan EC control, thermal curve editor, and 15-color keyboard backlight management in a single C and GTK4 app.</p>
+      </description>
+    </release>
+  </releases>
+
+  <content_rating type="oars-1.1" />
+</component>

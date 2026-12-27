@@ -1,0 +1,22 @@
+# Build artifacts
+acer-control-center
+acer-control-center-ctl
+fan-control
+build/
+dist/
+*.deb
+*.rpm
+*.pkg.tar.zst
+*.tar.gz
+*.o
+*.ko
+*.mod
+*.mod.c
+*.order
+*.symvers
+.*.cmd
+.tmp_versions/
+
+# Local personal files
+CODE_GUIDE.md
+*.local

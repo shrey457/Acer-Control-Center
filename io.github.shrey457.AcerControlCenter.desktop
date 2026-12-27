@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Acer Control Center
+GenericName=Hardware & Thermal Control
+Comment=Control dual cooling fans, custom curves, and RGB keyboard backlight on Acer/Clevo Linux laptops
+Exec=acer-control-center
+Icon=io.github.shrey457.AcerControlCenter
+Terminal=false
+Categories=Settings;HardwareSettings;System;Utility;
+Keywords=acer;clevo;fan;thermal;temperature;keyboard;backlight;rgb;cooling;
+StartupNotify=true
+StartupWMClass=io.github.shrey457.AcerControlCenter
