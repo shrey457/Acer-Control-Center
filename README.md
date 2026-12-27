@@ -1,156 +1,98 @@
-# Acer Control Center for Linux
+# Acer Control Center
 
-A single, lightweight desktop app that brings **dual-fan cooling control**, a **custom thermal curve editor**, and **RGB keyboard backlight control** together for Acer and Clevo laptops running Linux.
+A desktop app for controlling dual cooling fans, fan curves, and keyboard backlighting on Acer and Clevo laptops running Linux. Written in C and GTK4.
 
-Built in pure **C** and **GTK4** — no Python runtime, no heavy background daemons, instant startup, and only **~54 MB RSS (~16 MB real PSS)** using CPU Cairo rendering so your dedicated GPU stays asleep.
+![Acer Control Center curve editor](screenshot.png)
 
-## Preview
+## What it does
 
-![Acer Control Center — Curve Editor & GNOME HIG icon in Ubuntu dock](screenshot.png)
+- **Fans:** shows CPU and GPU temperatures, fan duty percentage, and RPM. Lets you switch between Auto, Max, Quiet (0%), and manual sliders (linked or separate), with a reset button to hand control back to the firmware. Includes a 60-second temperature graph.
+- **Curve:** edit a 6-point temperature-to-fan-speed curve, or pick from Silent, Balanced, and Aggressive presets.
+- **Keyboard:** live preview of the backlight, brightness slider with presets, power toggle, and 15 built-in Clevo colors. Stays in sync with the `Fn` backlight keys, and closing the window leaves the lights on.
 
----
+Follows your system light or dark theme on GNOME, KDE, Cinnamon, XFCE, and Wayland compositors.
 
-## Features
+## Hardware
 
-- **Fans Dashboard**
-  - Live **CPU & GPU temperature** gauges with **fan duty (%)** and **RPM** readouts
-  - Four quick modes: **Automatic**, **Maximum (100%)**, **Quiet (Zero-RPM)**, and **Custom**
-  - Collapsible manual speed sliders (linked or independent) and one-click **Firmware Reset**
-  - Live **60-second temperature trend chart**
-- **Thermal Curve Editor**
-  - Editable 6-point temperature-to-fan-speed curve with live graph preview
-  - One-click presets: **Silent**, **Balanced**, and **Aggressive**
-- **Keyboard Backlight**
-  - Live keyboard preview showing your current color and brightness
-  - **15 standard OEM colors** with brightness slider, preset buttons, and instant power toggle
-  - Real-time sync with physical `Fn` keyboard backlight keys
-  - Closing the window **keeps your backlight on** as you left it
-- **Adapts to Your Desktop**
-  - Automatically follows your system **light or dark theme** on GNOME, KDE Plasma, Cinnamon, XFCE, MATE, LXQt, Sway, and Hyprland (X11 & Wayland)
+Tested on an **Acer Aspire 7 (A715-79G)**. Other Clevo, TUXEDO, and Sager laptops that share the same EC registers and WMI backlight interface should work as well.
 
----
+This package replaces the standalone `clevo-keyboard` and `fan-control` packages because they share the same kernel modules and `/usr/bin/fan-control` helper.
 
-## Tested Hardware
+## Install
 
-| Laptop | Status |
-| :--- | :--- |
-| **Acer Aspire 7 (A715-79G / Clevo base)** | ✅ **Tested & verified** |
-| Other Clevo / TUXEDO / Sager backlit laptops | Compatible (uses standard EC & WMI interfaces) |
-
-> **Note:** This unified package replaces the standalone `clevo-keyboard` and `fan-control` packages so they don't fight over the same kernel modules or `/usr/bin/fan-control`.
-
----
-
-## Installation
-
-Download the package for your distro from the [Releases](https://github.com/shrey457/Acer-Control-Center/releases) page (or build locally with `./package.sh`):
-
-### Ubuntu / Debian / Linux Mint (`.deb`)
+Grab the installer for your distro from the [Releases](https://github.com/shrey457/Acer-Control-Center/releases) page:
 
 ```bash
-sudo apt install ./dist/acer-control-center_1.0.0_amd64.deb
+# Ubuntu / Debian / Mint
+sudo apt install ./acer-control-center_1.0.0_amd64.deb
+
+# Fedora / RHEL / openSUSE
+sudo dnf install ./acer-control-center_1.0.0_x86_64.rpm
+
+# Arch / Manjaro
+sudo pacman -U ./acer-control-center-1.0.0-1-x86_64.pkg.tar.zst
 ```
 
-### Fedora / RHEL / openSUSE (`.rpm`)
+### From source
 
-```bash
-sudo dnf install ./dist/acer-control-center_1.0.0_x86_64.rpm
-```
-
-### Arch Linux / Manjaro (`.pkg.tar.zst`)
-
-```bash
-sudo pacman -U ./dist/acer-control-center-1.0.0-1-x86_64.pkg.tar.zst
-```
-
-### Build & Install from Source
-
-Make sure you have `gcc`, `make`, `pkg-config`, GTK4 development headers (`libgtk-4-dev` / `gtk4-devel` / `gtk4`), `libcap` tools, and your kernel headers installed:
+You'll need `gcc`, `make`, `pkg-config`, GTK4 dev headers, `libcap` tools, and kernel headers for your running kernel.
 
 ```bash
 sudo ./install.sh
 ```
 
-To rebuild all distribution packages locally:
+To build the `.deb`, `.rpm`, Arch, and tarball packages yourself:
 
 ```bash
 ./package.sh
 ```
 
----
+## Secure Boot
 
-## Secure Boot & Fan Control
+Linux blocks direct EC port access when Secure Boot is enabled (kernel lockdown). If the app shows a Secure Boot banner, reboot into BIOS/UEFI, disable Secure Boot, and boot back into Linux to unlock fan control.
 
-Linux Kernel Lockdown blocks direct Embedded Controller (EC) I/O port writes while **UEFI Secure Boot** is turned on. If the app shows a **Locked (Secure Boot)** banner:
+Keyboard backlighting goes through the kernel module instead, though Secure Boot systems may require enrolling a MOK key for unsigned DKMS modules.
 
-1. Reboot into your laptop's BIOS/UEFI settings.
-2. Disable **Secure Boot**.
-3. Save and boot back into Linux — fan control will unlock automatically.
+## Shortcuts
 
-Keyboard backlight control works through the kernel driver and does not require disabling Secure Boot (on Secure Boot systems, you may need to enroll a MOK key for unsigned DKMS modules).
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
+| Key | Action |
 | :--- | :--- |
-| `1` / `2` / `3` / `4` | Switch fan mode (Auto / Max / Quiet / Custom) on **Fans** tab |
-| `R` | Reset fans to EC firmware auto control |
-| `↑` / `↓` | Adjust keyboard brightness on **Keyboard** tab |
-| `Space` | Toggle keyboard backlight on/off on **Keyboard** tab |
-| `C` | Cycle keyboard backlight color on **Keyboard** tab |
-| `Esc` | Quit app (leaves backlight on) |
+| `1` / `2` / `3` / `4` | Auto / Max / Quiet / Custom fan mode (Fans tab) |
+| `R` | Reset fans to firmware auto |
+| `↑` / `↓` | Adjust backlight brightness (Keyboard tab) |
+| `Space` | Toggle backlight on/off (Keyboard tab) |
+| `C` | Next backlight color (Keyboard tab) |
+| `Esc` | Quit |
 
----
-
-## Command-Line Usage
-
-You can script fans and lighting without opening the window:
+## CLI
 
 ```bash
-acer-control-center --status              # Show temps, fans, driver, brightness & color
-acer-control-center --fan auto            # Firmware automatic fan control
-acer-control-center --fan max             # 100% cooling
-acer-control-center --fan quiet           # 0% silent mode
-acer-control-center --fan 65              # Set both fans to 65%
-acer-control-center --color cyan          # Set keyboard color (name or #RRGGBB)
-acer-control-center --brightness 180      # Set keyboard brightness (0..255)
-acer-control-center --on / --off          # Toggle keyboard backlight power
+acer-control-center --status
+acer-control-center --fan auto        # or max, quiet, reset, 0-100
+acer-control-center --color cyan      # color name or #RRGGBB
+acer-control-center --brightness 180  # 0-255
+acer-control-center --on
+acer-control-center --off
 ```
 
----
+## Uninstall
 
-## Clean Uninstallation
-
-Uninstalling cleanly stops the app, restores fans to EC firmware auto control, **turns off the keyboard backlight LEDs**, unloads all 5 kernel modules, removes the DKMS registration, and refreshes icon/desktop caches:
+Uninstalling stops the app, resets fans to firmware auto, turns off the keyboard LEDs, unloads the kernel modules, removes the DKMS entry, and refreshes the desktop/icon caches.
 
 ```bash
-# Ubuntu / Debian / Mint
-sudo apt purge acer-control-center
-
-# Fedora
-sudo dnf remove acer-control-center
-
-# Arch Linux
-sudo pacman -R acer-control-center
-
-# Source install
-sudo ./uninstall.sh
+sudo apt purge acer-control-center     # Debian / Ubuntu / Mint
+sudo dnf remove acer-control-center    # Fedora
+sudo pacman -R acer-control-center     # Arch
+sudo ./uninstall.sh                    # Source install
 ```
 
----
+## Notes on how it works
 
-## Under the Hood
-
-- **Pure C + GTK4 + Cairo** — compiles to a tiny native binary with no interpreter overhead; defaults to CPU Cairo rendering (`GSK_RENDERER=cairo`, overridable) to skip ~120+ MB of Vulkan/LLVM/NVIDIA shader stacks and keep hybrid dGPUs asleep.
-- **EC-first thermal polling** — reads the GPU temperature directly from the Embedded Controller register before falling back to `hwmon`, and skips `nvidia-smi` whenever the dedicated GPU is suspended.
-- **Least-privilege architecture** — only the small `fan-control` helper receives `CAP_SYS_RAWIO` for EC port access (`0x62`/`0x66`). The GUI runs as a normal user, invokes `fan-control` via shell-free `fork()`/`execv()`, and writes keyboard `sysfs` nodes granted via `udev`.
-- **Cross-DE integration** — reads `org.freedesktop.appearance` `color-scheme` over the XDG Desktop Portal D-Bus interface and uses reverse-DNS desktop/icon IDs (`io.github.shrey457.AcerControlCenter`) for crisp dock matching on Wayland and X11.
-- **DKMS kernel drivers** — bundles fixed `tuxedo_keyboard`, `clevo_acpi`, `clevo_wmi`, `uniwill_wmi`, and `tuxedo_io` sources (including bounds checks and ACPI leak fixes) so backlight support survives kernel updates.
-
----
+- Raw EC I/O (`0x62`/`0x66`) is isolated inside `/usr/bin/fan-control` via `CAP_SYS_RAWIO`. The GUI runs unprivileged and calls it directly with `fork()`/`execv()`.
+- GPU temperature is read from the EC first and `hwmon` second. `nvidia-smi` is only called as a throttled fallback when the dedicated GPU isn't suspended.
+- GTK4 renders with Cairo (`GSK_RENDERER=cairo`) by default so it doesn't spin up Vulkan or the dedicated GPU for a simple settings window. You can override it with the env var.
+- Bundles DKMS sources for `tuxedo_keyboard`, `clevo_acpi`, `clevo_wmi`, `uniwill_wmi`, and `tuxedo_io` (with bounds-check and ACPI free fixes) so backlight support survives kernel updates.
 
 ## License
 
-Licensed under the [GPL-3.0](LICENSE) license.
+[GPL-3.0](LICENSE)
