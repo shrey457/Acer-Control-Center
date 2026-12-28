@@ -337,8 +337,122 @@ static void clevo_keyboard_event_callb(u32 event)
 	}
 }
 
+static bool clevo_has_flexicharger;
+
+static int clevo_flexicharger_read(u8 *en, u8 *start_pct, u8 *stop_pct)
+{
+	u32 val = 0;
+	int err = clevo_evaluate_method(CLEVO_CMD_GET_FLEXICHARGER, 0, &val);
+	if (err != 0 || val == 0xffffffffU)
+		return err ? err : -ENODEV;
+
+	if (en)
+		*en = (u8)(val & 0x01U);
+	if (start_pct)
+		*start_pct = (u8)((val >> 8) & 0xffU);
+	if (stop_pct)
+		*stop_pct = (u8)((val >> 16) & 0xffU);
+	return 0;
+}
+
+static ssize_t battery_charge_mode_show(struct device *dev,
+					struct device_attribute *attr,
+					char *buf)
+{
+	u8 en = 0;
+	int err = clevo_flexicharger_read(&en, NULL, NULL);
+	if (err != 0)
+		return err;
+	return sysfs_emit(buf, "%u\n", en);
+}
+
+static ssize_t battery_charge_mode_store(struct device *dev,
+					 struct device_attribute *attr,
+					 const char *buf, size_t count)
+{
+	u32 mode = 0;
+	u8 cur_en = 0, cur_start = 0, cur_stop = 0;
+	int err;
+
+	if (kstrtou32(buf, 10, &mode) != 0 || mode > 1)
+		return -EINVAL;
+
+	err = clevo_flexicharger_read(&cur_en, &cur_start, &cur_stop);
+	if (err != 0)
+		return err;
+
+	/* When enabling, ensure valid safe thresholds exist (default 60-80%) */
+	if (mode == 1 && (cur_start < 10 || cur_stop > 99 || cur_stop < 50 || cur_start >= cur_stop)) {
+		u32 pct_arg = CLEVO_CMD_SET_FLEXICHARGER_SUB_PCT | (80U << 8) | 60U;
+		err = clevo_evaluate_method(CLEVO_CMD_SET_FLEXICHARGER, pct_arg, NULL);
+		if (err != 0)
+			return err;
+	}
+
+	err = clevo_evaluate_method(CLEVO_CMD_SET_FLEXICHARGER,
+				    CLEVO_CMD_SET_FLEXICHARGER_SUB_EN | mode,
+				    NULL);
+	if (err != 0)
+		return err;
+
+	return count;
+}
+
+static ssize_t battery_charge_thresholds_show(struct device *dev,
+					      struct device_attribute *attr,
+					      char *buf)
+{
+	u8 start_pct = 0, stop_pct = 0;
+	int err = clevo_flexicharger_read(NULL, &start_pct, &stop_pct);
+	if (err != 0)
+		return err;
+	return sysfs_emit(buf, "%u %u\n", start_pct, stop_pct);
+}
+
+static ssize_t battery_charge_thresholds_store(struct device *dev,
+					       struct device_attribute *attr,
+					       const char *buf, size_t count)
+{
+	unsigned int start_pct = 0, stop_pct = 0;
+	u8 cur_en = 0;
+	u32 pct_arg;
+	int err;
+
+	if (sscanf(buf, "%u %u", &start_pct, &stop_pct) != 2)
+		return -EINVAL;
+
+	/* Safety bounds: never allow invalid or dangerously low stop thresholds */
+	if (start_pct < 10 || stop_pct < 50 || stop_pct > 100 || start_pct >= stop_pct)
+		return -EINVAL;
+
+	err = clevo_flexicharger_read(&cur_en, NULL, NULL);
+	if (err != 0)
+		return err;
+
+	pct_arg = CLEVO_CMD_SET_FLEXICHARGER_SUB_PCT | (stop_pct << 8) | start_pct;
+	err = clevo_evaluate_method(CLEVO_CMD_SET_FLEXICHARGER, pct_arg, NULL);
+	if (err != 0)
+		return err;
+
+	/* Re-apply enable bit so EC commits updated thresholds immediately */
+	if (cur_en) {
+		err = clevo_evaluate_method(CLEVO_CMD_SET_FLEXICHARGER,
+					    CLEVO_CMD_SET_FLEXICHARGER_SUB_EN | 1U,
+					    NULL);
+		if (err != 0)
+			return err;
+	}
+
+	return count;
+}
+
+static DEVICE_ATTR_RW(battery_charge_mode);
+static DEVICE_ATTR_RW(battery_charge_thresholds);
+
 static void clevo_keyboard_init_device_interface(struct platform_device *dev)
 {
+	u8 en = 0, start_pct = 0, stop_pct = 0;
+
 	// Setup sysfs
 	if (clevo_leds_get_backlight_type() == CLEVO_KB_BACKLIGHT_TYPE_3_ZONE_RGB) {
 		if (device_create_file(&dev->dev, &dev_attr_kbd_backlight_mode) != 0) {
@@ -346,6 +460,19 @@ static void clevo_keyboard_init_device_interface(struct platform_device *dev)
 		}
 		else {
 			kbd_led_state.has_mode = 1;
+		}
+	}
+
+	/* Read-only probe: expose battery health sysfs only if firmware responds validly */
+	clevo_has_flexicharger = false;
+	if (clevo_flexicharger_read(&en, &start_pct, &stop_pct) == 0 &&
+	    (stop_pct == 0 || (stop_pct >= 50 && stop_pct <= 100))) {
+		if (device_create_file(&dev->dev, &dev_attr_battery_charge_mode) == 0 &&
+		    device_create_file(&dev->dev, &dev_attr_battery_charge_thresholds) == 0) {
+			clevo_has_flexicharger = true;
+		} else {
+			device_remove_file(&dev->dev, &dev_attr_battery_charge_mode);
+			device_remove_file(&dev->dev, &dev_attr_battery_charge_thresholds);
 		}
 	}
 }
@@ -408,6 +535,11 @@ static void clevo_keyboard_remove_device_interface(struct platform_device *dev)
 {
 	if (kbd_led_state.has_mode == 1) {
 		device_remove_file(&dev->dev, &dev_attr_kbd_backlight_mode);
+	}
+	if (clevo_has_flexicharger) {
+		device_remove_file(&dev->dev, &dev_attr_battery_charge_mode);
+		device_remove_file(&dev->dev, &dev_attr_battery_charge_thresholds);
+		clevo_has_flexicharger = false;
 	}
 }
 

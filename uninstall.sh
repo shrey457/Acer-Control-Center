@@ -9,7 +9,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 MODULE="acer-control-center"
-VERSION="1.0.0"
+VERSION="1.1.0"
 
 echo "==> Stopping app, resetting fans to EC auto, and turning off backlight LEDs..."
 pkill -x acer-control-center >/dev/null 2>&1 || true

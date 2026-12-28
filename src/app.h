@@ -10,7 +10,7 @@
 
 #define APP_ID      "io.github.shrey457.AcerControlCenter"
 #define APP_TITLE   "Acer Control Center"
-#define APP_VERSION "1.0.0"
+#define APP_VERSION "1.1.0"
 
 #define MAX_ZONES   8
 #define PATH_CAP    512
@@ -84,6 +84,23 @@ typedef struct {
     Telemetry tel;
 } FanState;
 
+typedef struct {
+    bool present;
+    char bat_path[PATH_CAP];
+    int  capacity;
+    int  health_pct;
+    int  cycle_count;
+    int  full_mah;
+    int  design_mah;
+    char status[32];
+    bool has_clevo_ctl;
+    bool has_std_ctl;
+    bool limit_enabled;
+    int  start_pct;
+    int  stop_pct;
+    int  last_err;
+} BatteryState;
+
 /* common.c */
 int  clamp_int(int v, int lo, int hi);
 bool read_text_file(const char *path, char *buf, size_t cap);
@@ -110,12 +127,18 @@ bool        kbd_set_color(KbdBackend *b, uint8_t r, uint8_t g, uint8_t bl);
 bool        kbd_resolve_color_arg(const char *arg, uint8_t *r, uint8_t *g, uint8_t *bl);
 const char *kbd_find_color_name(uint8_t r, uint8_t g, uint8_t bl);
 
+/* battery_backend.c */
+void battery_backend_init(BatteryState *bs);
+void battery_backend_refresh(BatteryState *bs);
+bool battery_set_limit(BatteryState *bs, bool enable, int start_pct, int stop_pct);
+
 #ifndef CLI_ONLY
 #include <gtk/gtk.h>
 
 typedef struct {
-    FanState   fan;
-    KbdBackend kbd;
+    FanState     fan;
+    KbdBackend   kbd;
+    BatteryState bat;
 
     GtkWidget *window;
     GtkWidget *stack;
@@ -158,6 +181,20 @@ typedef struct {
     guint      kbd_poll_id;
     GFileMonitor *mon_brt;
     GFileMonitor *mon_col;
+
+    /* Battery widgets */
+    GtkWidget *bat_level_dial;
+    GtkWidget *bat_health_dial;
+    GtkWidget *bat_status_lbl;
+    GtkWidget *bat_cycles_lbl;
+    GtkWidget *bat_mode_lbl;
+    GtkWidget *bat_mode_btns[3];
+    GtkWidget *bat_custom_panel;
+    GtkWidget *bat_start_spin;
+    GtkWidget *bat_stop_spin;
+    GtkWidget *bat_apply_btn;
+    int        bat_ui_mode;
+    bool       block_bat_ui;
 } AppState;
 
 /* common.c (GTK/Cairo helpers) */
@@ -183,6 +220,10 @@ void       kbd_toggle_power(AppState *st);
 void       kbd_cycle_color(AppState *st);
 void       kbd_step_brightness(AppState *st, int delta);
 void       kbd_attach_monitors(AppState *st);
+
+/* battery_ui.c */
+GtkWidget *battery_build_tab(AppState *st);
+void       battery_update_ui(AppState *st);
 
 #endif /* CLI_ONLY */
 

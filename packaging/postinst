@@ -2,7 +2,7 @@
 set -e
 
 MODULE="acer-control-center"
-VERSION="1.0.0"
+VERSION="1.1.0"
 
 # Grant CAP_SYS_RAWIO only to the tiny fan-control CLI helper (least privilege)
 if command -v setcap >/dev/null 2>&1 && [ -f /usr/bin/fan-control ]; then
@@ -35,11 +35,15 @@ if command -v modprobe >/dev/null 2>&1; then
     done
 fi
 
-# Ensure active backlight sysfs nodes are immediately writable
+# Ensure active backlight & battery health sysfs nodes are immediately writable
 for p in /sys/class/leds/*kbd_backlight*/brightness \
          /sys/class/leds/*kbd_backlight*/multi_intensity \
          /sys/class/leds/*kbd_backlight*/color \
-         /sys/class/leds/*kbd_backlight*/mode; do
+         /sys/class/leds/*kbd_backlight*/mode \
+         /sys/devices/platform/tuxedo_keyboard/battery_charge_mode \
+         /sys/devices/platform/tuxedo_keyboard/battery_charge_thresholds \
+         /sys/class/power_supply/BAT*/charge_control_end_threshold \
+         /sys/class/power_supply/BAT*/charge_control_start_threshold; do
     if [ -e "${p}" ]; then
         chmod 0666 "${p}" >/dev/null 2>&1 || true
     fi

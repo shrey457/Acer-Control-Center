@@ -1,3 +1,4 @@
-# Clevo / Tuxedo keyboard backlight SysFS permissions for desktop users
+# Clevo / Tuxedo keyboard backlight & battery health SysFS permissions for desktop users
 SUBSYSTEM=="leds", KERNEL=="*kbd_backlight*", ACTION=="add", RUN+="/bin/sh -c 'chmod 0666 /sys%p/brightness /sys%p/multi_intensity 2>/dev/null || true'"
-SUBSYSTEM=="platform", DRIVERS=="clevo_keyboard|tuxedo_keyboard", ACTION=="add", RUN+="/bin/sh -c 'chmod 0666 /sys%p/kbd_backlight_mode 2>/dev/null || true'"
+SUBSYSTEM=="platform", DRIVERS=="clevo_keyboard|tuxedo_keyboard", ACTION=="add", RUN+="/bin/sh -c 'chmod 0666 /sys%p/kbd_backlight_mode /sys%p/battery_charge_mode /sys%p/battery_charge_thresholds 2>/dev/null || true'"
+SUBSYSTEM=="power_supply", KERNEL=="BAT*", ACTION=="add", RUN+="/bin/sh -c 'chmod 0666 /sys%p/charge_control_end_threshold /sys%p/charge_control_start_threshold 2>/dev/null || true'"

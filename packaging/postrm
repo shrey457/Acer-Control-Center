@@ -2,7 +2,7 @@
 set -e
 
 MODULE="acer-control-center"
-VERSION="1.0.0"
+VERSION="1.1.0"
 
 case "$1" in
     remove|purge|0)

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds .deb, .rpm, .pkg.tar.zst, and .tar.gz for Acer Control Center Linux v1.0.0
+# Builds .deb, .rpm, .pkg.tar.zst, and .tar.gz for Acer Control Center Linux v1.1.0
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
 PKG="acer-control-center"
-VER="1.0.0"
+VER="1.1.0"
 REL="1"
 APP_ID="io.github.shrey457.AcerControlCenter"
 DEB_ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"

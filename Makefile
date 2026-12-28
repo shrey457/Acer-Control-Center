@@ -6,11 +6,11 @@ PREFIX   ?= /usr
 DESTDIR  ?=
 
 PKG      := acer-control-center
-VER      := 1.0.0
+VER      := 1.1.0
 APP_ID   := io.github.shrey457.AcerControlCenter
 
-GUI_SRCS := src/common.c src/fan_backend.c src/kbd_backend.c src/fan_ui.c src/kbd_ui.c src/main.c
-CLI_SRCS := src/common.c src/fan_backend.c src/kbd_backend.c src/main.c
+GUI_SRCS := src/common.c src/fan_backend.c src/kbd_backend.c src/battery_backend.c src/fan_ui.c src/kbd_ui.c src/battery_ui.c src/main.c
+CLI_SRCS := src/common.c src/fan_backend.c src/kbd_backend.c src/battery_backend.c src/main.c
 KDIR     ?= /lib/modules/$(shell uname -r)/build
 
 .PHONY: all gui gui-cli fan-cli modules strip install clean

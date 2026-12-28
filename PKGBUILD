@@ -1,6 +1,6 @@
 # Maintainer: Shreyash <https://github.com/shrey457>
 pkgname=acer-control-center
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Unified dual-fan EC control, thermal curve editor, and RGB keyboard backlight app for Acer/Clevo laptops"
 arch=('x86_64')

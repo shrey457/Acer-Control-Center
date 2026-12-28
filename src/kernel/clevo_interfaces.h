@@ -71,6 +71,11 @@
 #define CLEVO_CMD_OPT			0x79
 #define CLEVO_CMD_OPT_SUB_SET_PERF_PROF	0x19
 
+#define CLEVO_CMD_GET_FLEXICHARGER		0x77
+#define CLEVO_CMD_SET_FLEXICHARGER		0x76
+#define CLEVO_CMD_SET_FLEXICHARGER_SUB_EN	0x05000000U
+#define CLEVO_CMD_SET_FLEXICHARGER_SUB_PCT	0x06000000U
+
 struct clevo_interface_t {
 	char *string_id;
 	void (*event_callb)(u32);

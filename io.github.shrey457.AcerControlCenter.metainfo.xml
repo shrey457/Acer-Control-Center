@@ -40,6 +40,11 @@
   </categories>
 
   <releases>
+    <release version="1.1.0" date="2026-12-28">
+      <description>
+        <p>Added Battery Health charge-limit tab (80% cap, 100% full charge, and custom start/stop thresholds via Clevo FlexiCharger WMI) and removed unreliable in-app keyboard shortcuts.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-27">
       <description>
         <p>Initial unified release combining dual-fan EC control, thermal curve editor, and 15-color keyboard backlight management in a single C and GTK4 app.</p>

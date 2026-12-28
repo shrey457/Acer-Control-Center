@@ -28,13 +28,17 @@ static void print_usage(const char *prog) {
            "      --brightness 0-255   Set keyboard brightness (clamped to 0..255)\n"
            "      --on                 Turn keyboard backlight on\n"
            "      --off                Turn keyboard backlight off\n"
-           "      --fan VALUE          Set fan: auto | max | quiet | reset | 0..100\n",
+           "      --fan VALUE          Set fan: auto | max | quiet | reset | 0..100\n"
+           "      --battery-status     Show battery level, health, and charge limit\n"
+           "      --battery-limit N    Set charge limit (50..99 enables, 100 disables)\n",
            prog, APP_VERSION);
 }
 
 static int run_cli(int argc, char **argv, bool *ran_cli) {
-    bool do_status = false, do_on = false, do_off = false, has_brt = false;
+    bool do_status = false, do_bat_status = false, do_on = false, do_off = false, has_brt = false;
+    bool has_bat_limit = false;
     int brt_val = 255;
+    int bat_limit_val = 80;
     const char *color_arg = NULL;
     const char *fan_arg = NULL;
     *ran_cli = false;
@@ -47,6 +51,15 @@ static int run_cli(int argc, char **argv, bool *ran_cli) {
             printf("acer-control-center %s\n", APP_VERSION); *ran_cli = true; return 0;
         } else if (strcmp(a, "--status") == 0) {
             do_status = true; *ran_cli = true;
+        } else if (strcmp(a, "--battery-status") == 0) {
+            do_bat_status = true; *ran_cli = true;
+        } else if (strcmp(a, "--battery-limit") == 0 && i + 1 < argc) {
+            int v = 0;
+            if (!parse_uint_str(argv[++i], &v) || v < 50 || v > 100) {
+                fprintf(stderr, "[-] Invalid --battery-limit value (expected 50-100)\n");
+                *ran_cli = true; return 1;
+            }
+            bat_limit_val = v; has_bat_limit = true; *ran_cli = true;
         } else if (strcmp(a, "--on") == 0) {
             do_on = true; *ran_cli = true;
         } else if (strcmp(a, "--off") == 0) {
@@ -71,28 +84,57 @@ static int run_cli(int argc, char **argv, bool *ran_cli) {
 
     FanState fs;
     KbdBackend kb;
+    BatteryState bs;
     fan_backend_init(&fs);
     kbd_backend_refresh(&kb);
+    battery_backend_init(&bs);
 
-    if (do_status) {
-        Telemetry t = fan_poll_telemetry(&fs);
-        int brt = 0;
-        uint8_t r = 255, g = 255, bl = 255;
-        bool gb = kbd_get_brightness(&kb, &brt);
-        bool gc = kbd_get_color(&kb, &r, &g, &bl);
-        printf("=== Acer Control Center v%s ===\n", APP_VERSION);
-        printf("[Thermals & Fans]\n");
-        printf("  EC Access:   %s\n", fs.locked_down ? "blocked (Secure Boot)" : (t.ec_ok ? "connected" : "read-only"));
-        printf("  CPU:         %d°C  (Fan 1: %d%%, %d RPM)\n", t.cpu, t.fan1_duty, t.fan1_rpm);
-        printf("  GPU:         %d°C  (Fan 2: %d%%, %d RPM)\n", t.gpu, t.fan2_duty, t.fan2_rpm);
-        printf("[Keyboard Backlight]\n");
-        printf("  Driver:      %s\n", kbd_is_module_loaded() ? "loaded" : "not loaded");
-        printf("  Brightness:  %d / 255%s\n", brt, gb ? "" : " (unavailable)");
-        printf("  Color:       #%02x%02x%02x%s\n", r, g, bl, gc ? "" : " (unavailable)");
+    if (do_status || do_bat_status) {
+        if (do_status) {
+            Telemetry t = fan_poll_telemetry(&fs);
+            int brt = 0;
+            uint8_t r = 255, g = 255, bl = 255;
+            bool gb = kbd_get_brightness(&kb, &brt);
+            bool gc = kbd_get_color(&kb, &r, &g, &bl);
+            printf("=== Acer Control Center v%s ===\n", APP_VERSION);
+            printf("[Thermals & Fans]\n");
+            printf("  EC Access:   %s\n", fs.locked_down ? "blocked (Secure Boot)" : (t.ec_ok ? "connected" : "read-only"));
+            printf("  CPU:         %d°C  (Fan 1: %d%%, %d RPM)\n", t.cpu, t.fan1_duty, t.fan1_rpm);
+            printf("  GPU:         %d°C  (Fan 2: %d%%, %d RPM)\n", t.gpu, t.fan2_duty, t.fan2_rpm);
+            printf("[Keyboard Backlight]\n");
+            printf("  Driver:      %s\n", kbd_is_module_loaded() ? "loaded" : "not loaded");
+            printf("  Brightness:  %d / 255%s\n", brt, gb ? "" : " (unavailable)");
+            printf("  Color:       #%02x%02x%02x%s\n", r, g, bl, gc ? "" : " (unavailable)");
+        }
+        printf("[Battery]\n");
+        if (!bs.present) {
+            printf("  Present:     no\n");
+        } else {
+            printf("  Level:       %d%% (%s)\n", bs.capacity, bs.status);
+            printf("  Health:      %d%%\n", bs.health_pct);
+            if (bs.cycle_count >= 0) printf("  Cycles:      %d\n", bs.cycle_count);
+            if (bs.has_clevo_ctl || bs.has_std_ctl) {
+                if (bs.limit_enabled) printf("  Limit:       enabled (%d%% - %d%%)\n", bs.start_pct, bs.stop_pct);
+                else printf("  Limit:       disabled (100%%)\n");
+            } else {
+                printf("  Limit:       unavailable (driver update/reboot required)\n");
+            }
+        }
         return 0;
     }
 
     int rc = 0;
+    if (has_bat_limit) {
+        if (bat_limit_val == 100) {
+            if (battery_set_limit(&bs, false, 60, 80)) printf("[+] Battery limit disabled (100%%).\n");
+            else { fprintf(stderr, "[-] Failed to disable battery limit: %s\n", strerror(bs.last_err ? bs.last_err : EIO)); rc = 1; }
+        } else {
+            int s = (bat_limit_val >= 80) ? 60 : (bat_limit_val - 20);
+            if (s < 10) s = 10;
+            if (battery_set_limit(&bs, true, s, bat_limit_val)) printf("[+] Battery limit set to %d%% - %d%%.\n", s, bat_limit_val);
+            else { fprintf(stderr, "[-] Failed to set battery limit: %s\n", strerror(bs.last_err ? bs.last_err : EIO)); rc = 1; }
+        }
+    }
     if (fan_arg) {
         if (strcmp(fan_arg, "reset") == 0 || strcmp(fan_arg, "auto") == 0) {
             if (fan_write_reset(&fs)) printf("[+] Fans restored to firmware auto.\n");
@@ -194,6 +236,8 @@ static void on_tab_changed(GObject *obj, GParamSpec *pspec, gpointer data) {
         gtk_widget_queue_draw(st->curve_area);
     } else if (strcmp(page, "keyboard") == 0) {
         gtk_widget_queue_draw(st->kbd_canvas);
+    } else if (strcmp(page, "battery") == 0) {
+        battery_update_ui(st);
     }
 }
 
@@ -203,6 +247,9 @@ static gboolean poll_all_cb(gpointer data) {
         fan_update_telemetry_ui(st);
         if (st->kbd_write_id == 0)
             kbd_sync_from_hardware(st);
+        const char *page = gtk_stack_get_visible_child_name(GTK_STACK(st->stack));
+        if (page && strcmp(page, "battery") == 0)
+            battery_update_ui(st);
     }
     return G_SOURCE_CONTINUE;
 }
@@ -215,51 +262,7 @@ static gboolean on_key_pressed(GtkEventControllerKey *ctrl, guint keyval,
         gtk_window_close(GTK_WINDOW(st->window));
         return TRUE;
     }
-
-    const char *page = gtk_stack_get_visible_child_name(GTK_STACK(st->stack));
-    bool on_kbd = (page && strcmp(page, "keyboard") == 0);
-
-    switch (keyval) {
-    case GDK_KEY_Escape:
-        gtk_window_close(GTK_WINDOW(st->window));
-        return TRUE;
-    case GDK_KEY_space:
-        if (on_kbd) { kbd_toggle_power(st); return TRUE; }
-        return FALSE;
-    case GDK_KEY_c:
-    case GDK_KEY_C:
-        if (on_kbd) { kbd_cycle_color(st); return TRUE; }
-        return FALSE;
-    case GDK_KEY_Up:
-    case GDK_KEY_Right:
-    case GDK_KEY_plus:
-    case GDK_KEY_equal:
-        if (on_kbd) { kbd_step_brightness(st, 26); return TRUE; }
-        return FALSE;
-    case GDK_KEY_Down:
-    case GDK_KEY_Left:
-    case GDK_KEY_minus:
-        if (on_kbd) { kbd_step_brightness(st, -26); return TRUE; }
-        return FALSE;
-    case GDK_KEY_r:
-    case GDK_KEY_R:
-        if (!on_kbd) { fan_do_reset(st); return TRUE; }
-        return FALSE;
-    case GDK_KEY_1:
-        if (!on_kbd) { fan_set_mode(st, MODE_AUTO, true); return TRUE; }
-        return FALSE;
-    case GDK_KEY_2:
-        if (!on_kbd) { fan_set_mode(st, MODE_MAX, true); return TRUE; }
-        return FALSE;
-    case GDK_KEY_3:
-        if (!on_kbd) { fan_set_mode(st, MODE_QUIET, true); return TRUE; }
-        return FALSE;
-    case GDK_KEY_4:
-        if (!on_kbd) { fan_set_mode(st, MODE_CUSTOM, true); return TRUE; }
-        return FALSE;
-    default:
-        return FALSE;
-    }
+    return FALSE;
 }
 
 static void on_activate(GtkApplication *app, gpointer data) {
@@ -272,6 +275,7 @@ static void on_activate(GtkApplication *app, gpointer data) {
     acc_apply_portal_color_scheme();
     fan_backend_init(&st->fan);
     kbd_backend_refresh(&st->kbd);
+    battery_backend_init(&st->bat);
     st->cur_r = 0x00; st->cur_g = 0xff; st->cur_b = 0xff;
     st->cur_brightness = 255;
     st->saved_brightness = 255;
@@ -324,18 +328,10 @@ static void on_activate(GtkApplication *app, gpointer data) {
     gtk_stack_add_titled(GTK_STACK(st->stack), fan_build_dashboard_tab(st), "fans", "Fans");
     gtk_stack_add_titled(GTK_STACK(st->stack), fan_build_curve_tab(st),     "curve", "Curve");
     gtk_stack_add_titled(GTK_STACK(st->stack), kbd_build_tab(st),           "keyboard", "Keyboard");
+    gtk_stack_add_titled(GTK_STACK(st->stack), battery_build_tab(st),       "battery", "Battery");
     g_signal_connect(st->stack, "notify::visible-child-name", G_CALLBACK(on_tab_changed), st);
     gtk_widget_set_vexpand(st->stack, TRUE);
     gtk_box_append(GTK_BOX(outer), st->stack);
-
-    GtkWidget *footer = gtk_label_new("Fans: 1–4 Mode • R Reset   |   Keyboard: ↑/↓ Brightness • Space Power • C Cycle   |   Esc Quit");
-    gtk_widget_add_css_class(footer, "acc-dim");
-    gtk_widget_add_css_class(footer, "acc-small");
-    gtk_widget_set_margin_start(footer, 16);
-    gtk_widget_set_margin_end(footer, 16);
-    gtk_widget_set_margin_bottom(footer, 8);
-    gtk_label_set_xalign(GTK_LABEL(footer), 1.0f);
-    gtk_box_append(GTK_BOX(outer), footer);
 
     gtk_window_set_child(GTK_WINDOW(st->window), outer);
 
