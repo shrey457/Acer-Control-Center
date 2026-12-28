@@ -2,7 +2,7 @@
 
 A desktop app for controlling dual cooling fans, fan curves, keyboard backlighting, and battery charge limits on Acer and Clevo laptops running Linux. Written in C and GTK4.
 
-![Acer Control Center battery tab](screenshot.png)
+![Acer Control Center battery tab](battery-tab.png)
 
 ## What it does
 
