@@ -50,12 +50,13 @@ static const KeyRow KB_ROWS[] = {
 };
 
 static void draw_keyboard(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data) {
+    (void)area;
     AppState *st = (AppState *)data;
-    bool is_dark = acc_widget_is_dark(GTK_WIDGET(area));
+    bool is_dark = acc_is_dark();
 
-    const double ratio = 2.75;
-    double avail_w = width > 24 ? (double)(width - 16) : 100.0;
-    double avail_h = height > 16 ? (double)(height - 12) : 60.0;
+    const double ratio = 3.0;
+    double avail_w = width > 12 ? (double)(width - 12) : 100.0;
+    double avail_h = height > 10 ? (double)(height - 10) : 60.0;
     double kb_w, kb_h;
     if (avail_w / avail_h > ratio) {
         kb_h = avail_h;
@@ -72,14 +73,27 @@ static void draw_keyboard(GtkDrawingArea *area, cairo_t *cr, int width, int heig
     double cg_c = (double)st->cur_g / 255.0;
     double cb_c = (double)st->cur_b / 255.0;
 
+    if (!is_dark) {
+        acc_rounded_rect(cr, kb_x, kb_y + 4.0, kb_w, kb_h - 2.0, 11.0);
+        cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.14);
+        cairo_fill(cr);
+    }
+
     acc_rounded_rect(cr, kb_x, kb_y + 3.0, kb_w, kb_h - 3.0, 10.0);
-    cairo_set_source_rgb(cr, is_dark ? 0.30 : 0.44, is_dark ? 0.29 : 0.43, is_dark ? 0.33 : 0.46);
+    if (is_dark) cairo_set_source_rgb(cr, 0.16, 0.16, 0.19);
+    else         cairo_set_source_rgb(cr, 0.18, 0.18, 0.21);
     cairo_fill(cr);
 
     acc_rounded_rect(cr, kb_x, kb_y, kb_w, kb_h - 4.0, 10.0);
-    if (is_dark) cairo_set_source_rgb(cr, 0.44, 0.43, 0.46);
-    else         cairo_set_source_rgb(cr, 0.62, 0.61, 0.60);
+    if (is_dark) cairo_set_source_rgb(cr, 0.27, 0.27, 0.30);
+    else         cairo_set_source_rgb(cr, 0.28, 0.28, 0.31);
     cairo_fill(cr);
+
+    /* Subtle rim highlight so the deck feels crisp on both light and dark surfaces */
+    acc_rounded_rect(cr, kb_x + 0.5, kb_y + 0.5, kb_w - 1.0, kb_h - 5.0, 9.5);
+    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, is_dark ? 0.10 : 0.14);
+    cairo_set_line_width(cr, 1.0);
+    cairo_stroke(cr);
 
     if (brt > 0.01) {
         cairo_save(cr);
@@ -175,15 +189,21 @@ static void update_kbd_labels(AppState *st) {
     char pct[16];
     snprintf(pct, sizeof(pct), "%d%%", (st->cur_brightness * 100 + 127) / 255);
     gtk_label_set_text(GTK_LABEL(st->kbd_brt_label), pct);
-    gtk_button_set_label(GTK_BUTTON(st->kbd_power_btn), st->cur_brightness > 0 ? "Turn Off" : "Turn On");
+
+    st->block_kbd_ui = true;
+    adw_switch_row_set_active(ADW_SWITCH_ROW(st->kbd_power_row), st->cur_brightness > 0);
+    st->block_kbd_ui = false;
 
     const char *name = kbd_find_color_name(st->cur_r, st->cur_g, st->cur_b);
-    if (name) {
-        gtk_label_set_text(GTK_LABEL(st->kbd_color_label), name);
-    } else {
-        char hex[16];
-        snprintf(hex, sizeof(hex), "#%02X%02X%02X", st->cur_r, st->cur_g, st->cur_b);
-        gtk_label_set_text(GTK_LABEL(st->kbd_color_label), hex);
+    GtkWidget *hdr = adw_preferences_group_get_header_suffix(ADW_PREFERENCES_GROUP(st->kbd_color_group));
+    if (hdr && GTK_IS_LABEL(hdr)) {
+        if (name) {
+            gtk_label_set_text(GTK_LABEL(hdr), name);
+        } else {
+            char hex[16];
+            snprintf(hex, sizeof(hex), "#%02X%02X%02X", st->cur_r, st->cur_g, st->cur_b);
+            gtk_label_set_text(GTK_LABEL(hdr), hex);
+        }
     }
     for (size_t i = 0; i < 15; i++) {
         bool sel = (CLEVO_COLORS[i].r == st->cur_r &&
@@ -198,9 +218,9 @@ static void update_kbd_labels(AppState *st) {
 static void show_kbd_err(AppState *st, int err) {
     char msg[160];
     if (err == EACCES || err == EPERM)
-        snprintf(msg, sizeof(msg), "Permission denied writing keyboard sysfs (check udev rules or run install.sh).");
+        snprintf(msg, sizeof(msg), "Permission denied writing keyboard sysfs.");
     else if (err == ENODEV)
-        snprintf(msg, sizeof(msg), "No Clevo backlight device found (is the kernel driver loaded?).");
+        snprintf(msg, sizeof(msg), "No Clevo backlight device found.");
     else
         snprintf(msg, sizeof(msg), "Keyboard write failed: %s", strerror(err ? err : EIO));
     acc_show_banner(st, msg, true);
@@ -211,8 +231,6 @@ static gboolean flush_kbd_cb(gpointer d) {
     st->kbd_write_id = 0;
     if (!kbd_set_brightness(&st->kbd, st->pending_kbd_brt))
         show_kbd_err(st, st->kbd.last_err);
-    else
-        acc_hide_banner(st);
     return G_SOURCE_REMOVE;
 }
 
@@ -229,7 +247,6 @@ static void apply_kbd_brt(AppState *st, int val, bool immediate) {
     if (immediate) {
         if (st->kbd_write_id != 0) { g_source_remove(st->kbd_write_id); st->kbd_write_id = 0; }
         if (!kbd_set_brightness(&st->kbd, val)) show_kbd_err(st, st->kbd.last_err);
-        else acc_hide_banner(st);
     } else {
         st->pending_kbd_brt = val;
         if (st->kbd_write_id != 0) g_source_remove(st->kbd_write_id);
@@ -244,7 +261,6 @@ static void apply_color_idx(AppState *st, size_t idx) {
     st->cur_r = c->r; st->cur_g = c->g; st->cur_b = c->b;
     update_kbd_labels(st);
     if (!kbd_set_color(&st->kbd, c->r, c->g, c->b)) show_kbd_err(st, st->kbd.last_err);
-    else acc_hide_banner(st);
 }
 
 void kbd_sync_from_hardware(AppState *st) {
@@ -268,30 +284,19 @@ void kbd_sync_from_hardware(AppState *st) {
     if (ch) update_kbd_labels(st);
 }
 
-void kbd_toggle_power(AppState *st) {
-    if (st->cur_brightness > 0) {
-        st->saved_brightness = st->cur_brightness;
+static void on_kbd_power_switch(GObject *obj, GParamSpec *pspec, gpointer d) {
+    (void)pspec;
+    AppState *st = (AppState *)d;
+    if (st->block_kbd_ui) return;
+    bool on = adw_switch_row_get_active(ADW_SWITCH_ROW(obj));
+    if (!on) {
+        if (st->cur_brightness > 0) st->saved_brightness = st->cur_brightness;
         apply_kbd_brt(st, 0, true);
     } else {
         apply_kbd_brt(st, st->saved_brightness > 0 ? st->saved_brightness : 255, true);
     }
 }
 
-void kbd_cycle_color(AppState *st) {
-    size_t cur = 0;
-    for (size_t i = 0; i < 15; i++) {
-        if (CLEVO_COLORS[i].r == st->cur_r &&
-            CLEVO_COLORS[i].g == st->cur_g &&
-            CLEVO_COLORS[i].b == st->cur_b) { cur = i; break; }
-    }
-    apply_color_idx(st, (cur + 1) % 15);
-}
-
-void kbd_step_brightness(AppState *st, int delta) {
-    apply_kbd_brt(st, st->cur_brightness + delta, true);
-}
-
-static void on_kbd_power(GtkButton *b, gpointer d) { (void)b; kbd_toggle_power((AppState *)d); }
 static void on_kbd_preset(GtkButton *b, gpointer d) {
     apply_kbd_brt((AppState *)d, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(b), "preset-val")), true);
 }
@@ -328,82 +333,98 @@ void kbd_attach_monitors(AppState *st) {
 }
 
 GtkWidget *kbd_build_tab(AppState *st) {
-    GtkWidget *scroll = gtk_scrolled_window_new();
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
-    gtk_widget_set_margin_start(box, 16);
-    gtk_widget_set_margin_end(box, 16);
-    gtk_widget_set_margin_top(box, 12);
-    gtk_widget_set_margin_bottom(box, 12);
+    GtkWidget *page = adw_preferences_page_new();
 
+    /* Group 1: Keyboard deck preview (no redundant outer card box) */
+    GtkWidget *g_prev = adw_preferences_group_new();
     st->kbd_canvas = gtk_drawing_area_new();
-    gtk_widget_set_size_request(st->kbd_canvas, -1, 185);
-    gtk_widget_set_hexpand(st->kbd_canvas, TRUE);
-    gtk_widget_set_vexpand(st->kbd_canvas, TRUE);
+    gtk_widget_set_size_request(st->kbd_canvas, -1, 148);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(st->kbd_canvas), draw_keyboard, st, NULL);
-    gtk_box_append(GTK_BOX(box), st->kbd_canvas);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(g_prev), st->kbd_canvas);
+    adw_preferences_page_add(ADW_PREFERENCES_PAGE(page), ADW_PREFERENCES_GROUP(g_prev));
 
-    GtkWidget *bcard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-    gtk_widget_add_css_class(bcard, "acc-card");
-    GtkWidget *bhdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *btitle = gtk_label_new("Brightness");
-    gtk_widget_add_css_class(btitle, "acc-section-title");
-    gtk_widget_set_hexpand(btitle, TRUE);
-    gtk_label_set_xalign(GTK_LABEL(btitle), 0.0f);
-    st->kbd_brt_label = gtk_label_new("100%");
-    gtk_widget_add_css_class(st->kbd_brt_label, "acc-section-title");
-    st->kbd_power_btn = gtk_button_new_with_label(st->cur_brightness > 0 ? "Turn Off" : "Turn On");
-    g_signal_connect(st->kbd_power_btn, "clicked", G_CALLBACK(on_kbd_power), st);
-    gtk_box_append(GTK_BOX(bhdr), btitle);
-    gtk_box_append(GTK_BOX(bhdr), st->kbd_brt_label);
-    gtk_box_append(GTK_BOX(bhdr), st->kbd_power_btn);
-    gtk_box_append(GTK_BOX(bcard), bhdr);
+    /* Group 2: Backlight controls */
+    GtkWidget *g_brt = adw_preferences_group_new();
+    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(g_brt), "Backlight");
+    bool mod_ok = kbd_is_module_loaded();
 
+    bool has_dev = kbd_has_device(&st->kbd);
+    st->kbd_power_row = adw_switch_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(st->kbd_power_row), "Keyboard Backlight");
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(st->kbd_power_row),
+        has_dev ? "Stays on when you close the app"
+                : (mod_ok ? "No keyboard backlight device found" : "Keyboard driver is not loaded"));
+    adw_switch_row_set_active(ADW_SWITCH_ROW(st->kbd_power_row), st->cur_brightness > 0);
+    gtk_widget_set_sensitive(st->kbd_power_row, has_dev);
+    g_signal_connect(st->kbd_power_row, "notify::active", G_CALLBACK(on_kbd_power_switch), st);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(g_brt), st->kbd_power_row);
+
+    GtkWidget *row_s = adw_action_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row_s), "Brightness");
     st->kbd_slider = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 255, 1);
     gtk_scale_set_draw_value(GTK_SCALE(st->kbd_slider), FALSE);
-    gtk_widget_set_hexpand(st->kbd_slider, TRUE);
+    gtk_widget_set_size_request(st->kbd_slider, 210, -1);
+    gtk_widget_set_valign(st->kbd_slider, GTK_ALIGN_CENTER);
     gtk_range_set_value(GTK_RANGE(st->kbd_slider), (double)st->cur_brightness);
+    gtk_widget_set_sensitive(row_s, has_dev);
     g_signal_connect(st->kbd_slider, "value-changed", G_CALLBACK(on_kbd_slider), st);
-    gtk_box_append(GTK_BOX(bcard), st->kbd_slider);
+    st->kbd_brt_label = gtk_label_new("100%");
+    gtk_widget_add_css_class(st->kbd_brt_label, "numeric");
+    gtk_widget_set_size_request(st->kbd_brt_label, 44, -1);
+    adw_action_row_add_suffix(ADW_ACTION_ROW(row_s), st->kbd_slider);
+    adw_action_row_add_suffix(ADW_ACTION_ROW(row_s), st->kbd_brt_label);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(g_brt), row_s);
 
-    GtkWidget *presets = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_box_set_homogeneous(GTK_BOX(presets), TRUE);
+    GtkWidget *row_p = adw_action_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row_p), "Presets");
+    GtkWidget *pbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_add_css_class(pbox, "linked");
+    gtk_widget_set_valign(pbox, GTK_ALIGN_CENTER);
     static const struct { const char *lbl; int val; } p[] = {
-        { "Off", 0 }, { "25%", 64 }, { "50%", 128 }, { "75%", 192 }, { "100%", 255 }
+        { "25%", 64 }, { "50%", 128 }, { "75%", 192 }, { "100%", 255 }
     };
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 4; i++) {
         GtkWidget *pb = gtk_button_new_with_label(p[i].lbl);
         g_object_set_data(G_OBJECT(pb), "preset-val", GINT_TO_POINTER(p[i].val));
         g_signal_connect(pb, "clicked", G_CALLBACK(on_kbd_preset), st);
-        gtk_box_append(GTK_BOX(presets), pb);
+        gtk_box_append(GTK_BOX(pbox), pb);
     }
-    gtk_box_append(GTK_BOX(bcard), presets);
-    gtk_box_append(GTK_BOX(box), bcard);
+    adw_action_row_add_suffix(ADW_ACTION_ROW(row_p), pbox);
+    gtk_widget_set_sensitive(row_p, has_dev);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(g_brt), row_p);
+    adw_preferences_page_add(ADW_PREFERENCES_PAGE(page), ADW_PREFERENCES_GROUP(g_brt));
 
-    GtkWidget *ccard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-    gtk_widget_add_css_class(ccard, "acc-card");
-    GtkWidget *chdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *ctitle = gtk_label_new("15 Standard Clevo Colors");
-    gtk_widget_add_css_class(ctitle, "acc-section-title");
-    gtk_widget_set_hexpand(ctitle, TRUE);
-    gtk_label_set_xalign(GTK_LABEL(ctitle), 0.0f);
-    st->kbd_color_label = gtk_label_new("Cyan");
-    gtk_widget_add_css_class(st->kbd_color_label, "acc-dim");
-    gtk_box_append(GTK_BOX(chdr), ctitle);
-    gtk_box_append(GTK_BOX(chdr), st->kbd_color_label);
-    gtk_box_append(GTK_BOX(ccard), chdr);
+    /* Group 3: 15 Clevo Colors */
+    st->kbd_color_group = adw_preferences_group_new();
+    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(st->kbd_color_group), "Color");
+    GtkWidget *col_badge = gtk_label_new("");
+    gtk_widget_add_css_class(col_badge, "dim-label");
+    gtk_widget_set_valign(col_badge, GTK_ALIGN_CENTER);
+    adw_preferences_group_set_header_suffix(ADW_PREFERENCES_GROUP(st->kbd_color_group), col_badge);
+    if (st->kbd.rgb_count == 0) {
+        adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(st->kbd_color_group),
+            "RGB color control not available on this laptop.");
+        gtk_widget_set_sensitive(st->kbd_color_group, FALSE);
+    }
 
+    GtkWidget *ccard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(ccard, "card");
     GtkWidget *grid = gtk_grid_new();
-    gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
-    gtk_grid_set_column_spacing(GTK_GRID(grid), 8);
+    gtk_grid_set_row_spacing(GTK_GRID(grid), 4);
+    gtk_grid_set_column_spacing(GTK_GRID(grid), 4);
     gtk_grid_set_column_homogeneous(GTK_GRID(grid), TRUE);
+    gtk_widget_set_margin_start(grid, 6);
+    gtk_widget_set_margin_end(grid, 6);
+    gtk_widget_set_margin_top(grid, 6);
+    gtk_widget_set_margin_bottom(grid, 6);
 
     for (size_t i = 0; i < 15; i++) {
         GtkWidget *btn = gtk_button_new();
+        gtk_widget_add_css_class(btn, "flat");
         gtk_widget_add_css_class(btn, "acc-color-btn");
         gtk_widget_set_tooltip_text(btn, CLEVO_COLORS[i].hex);
 
-        GtkWidget *hb = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *hb = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
         GtkWidget *dot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
         gtk_widget_add_css_class(dot, "acc-swatch-dot");
         gtk_widget_set_valign(dot, GTK_ALIGN_CENTER);
@@ -413,6 +434,7 @@ GtkWidget *kbd_build_tab(AppState *st) {
 
         GtkWidget *lbl = gtk_label_new(CLEVO_COLORS[i].name);
         gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+        gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
         gtk_box_append(GTK_BOX(hb), dot);
         gtk_box_append(GTK_BOX(hb), lbl);
         gtk_button_set_child(GTK_BUTTON(btn), hb);
@@ -423,16 +445,9 @@ GtkWidget *kbd_build_tab(AppState *st) {
         st->kbd_color_btns[i] = btn;
     }
     gtk_box_append(GTK_BOX(ccard), grid);
-    gtk_box_append(GTK_BOX(box), ccard);
-
-    bool mod_ok = kbd_is_module_loaded();
-    st->kbd_status_label = gtk_label_new(mod_ok ? "● Keyboard driver active" : "○ Keyboard driver not loaded");
-    gtk_widget_add_css_class(st->kbd_status_label, mod_ok ? "acc-ok-text" : "acc-warn-text");
-    gtk_widget_add_css_class(st->kbd_status_label, "acc-small");
-    gtk_label_set_xalign(GTK_LABEL(st->kbd_status_label), 0.0f);
-    gtk_box_append(GTK_BOX(box), st->kbd_status_label);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(st->kbd_color_group), ccard);
+    adw_preferences_page_add(ADW_PREFERENCES_PAGE(page), ADW_PREFERENCES_GROUP(st->kbd_color_group));
 
     update_kbd_labels(st);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), box);
-    return scroll;
+    return page;
 }

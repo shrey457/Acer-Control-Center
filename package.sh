@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds .deb, .rpm, .pkg.tar.zst, and .tar.gz for Acer Control Center Linux v1.1.0
+# Builds .deb, .rpm, .pkg.tar.zst, and .tar.gz for Acer Control Center Linux v1.2.0
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
 PKG="acer-control-center"
-VER="1.1.0"
+VER="1.2.0"
 REL="1"
 APP_ID="io.github.shrey457.AcerControlCenter"
 DEB_ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
@@ -35,7 +35,7 @@ Version: ${VER}
 Section: utils
 Priority: optional
 Architecture: ${DEB_ARCH}
-Depends: libgtk-4-1, libcap2-bin, pkexec | policykit-1
+Depends: libgtk-4-1, libadwaita-1-0, libcap2-bin, pkexec | policykit-1
 Recommends: dkms, linux-headers-generic | linux-headers-amd64
 Conflicts: clevo-keyboard, clevo-keyboard-dkms, fan-control
 Replaces: clevo-keyboard, fan-control
@@ -68,7 +68,7 @@ Summary:        Unified fan control & RGB keyboard backlight app for Acer/Clevo 
 License:        GPL-3.0-or-later
 URL:            https://github.com/shrey457/Acer-Control-Center
 Packager:       Shreyash <https://github.com/shrey457>
-Requires:       gtk4, libcap, polkit
+Requires:       gtk4, libadwaita, libcap, polkit
 Recommends:     dkms, kernel-devel
 Conflicts:      clevo-keyboard, fan-control
 
@@ -134,6 +134,7 @@ size = ${INSTALLED_SIZE}
 arch = ${RPM_ARCH}
 license = GPL3
 depend = gtk4
+depend = libadwaita
 depend = libcap
 depend = polkit
 optdepend = dkms: automatic kernel module rebuilds

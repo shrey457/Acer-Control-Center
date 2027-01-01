@@ -14,7 +14,7 @@
     <p>
       Acer Control Center combines dual-fan Embedded Controller (EC) thermal
       management and Clevo RGB keyboard backlight control into a single fast,
-      lightweight C and GTK4 desktop app.
+      lightweight C, GTK4, and libadwaita desktop app.
     </p>
     <ul>
       <li>Live CPU and GPU temperature gauges with fan duty and RPM readouts</li>
@@ -40,6 +40,11 @@
   </categories>
 
   <releases>
+    <release version="1.2.0" date="2027-01-01">
+      <description>
+        <p>Ported UI to native libadwaita matching GNOME apps, optimized light-mode contrast and live theme redraws, fixed Keyboard tab layout clipping (5x3 color grid), made fan curve dots draggable with live tooltips, removed the 500ms UI stall on fan speed writes, removed the redundant Connected badge, and fixed stale DKMS cleanup during upgrades.</p>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-12-28">
       <description>
         <p>Added Battery Health charge-limit tab (80% cap, 100% full charge, and custom start/stop thresholds via Clevo FlexiCharger WMI) and removed unreliable in-app keyboard shortcuts.</p>

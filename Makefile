@@ -1,12 +1,12 @@
 CC       ?= gcc
 CFLAGS   ?= -O2 -Wall -Wextra -std=c11
-GTKFLAGS := $(shell pkg-config --cflags gtk4)
-GTKLIBS  := $(shell pkg-config --libs gtk4)
+GTKFLAGS := $(shell pkg-config --cflags libadwaita-1)
+GTKLIBS  := $(shell pkg-config --libs libadwaita-1)
 PREFIX   ?= /usr
 DESTDIR  ?=
 
 PKG      := acer-control-center
-VER      := 1.1.0
+VER      := 1.2.0
 APP_ID   := io.github.shrey457.AcerControlCenter
 
 GUI_SRCS := src/common.c src/fan_backend.c src/kbd_backend.c src/battery_backend.c src/fan_ui.c src/kbd_ui.c src/battery_ui.c src/main.c

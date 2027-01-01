@@ -3,7 +3,7 @@
 
   <h1>Acer Control Center</h1>
 
-  <p>Fan control, fan curves, keyboard backlighting, and battery charge limits for Acer & Clevo laptops on Linux. Built in C and GTK4.</p>
+  <p>Fan control, fan curves, keyboard backlighting, and battery charge limits for Acer & Clevo laptops on Linux. Built in C, GTK4, and libadwaita.</p>
 
   <p>
     <a href="https://github.com/shrey457/Acer-Control-Center/releases"><img src="https://img.shields.io/github/v/release/shrey457/Acer-Control-Center?style=flat" alt="Latest release" /></a>
@@ -36,7 +36,7 @@ If this saves you from rebooting back into Windows every time you want to tweak 
 ## What It Does
 
 * **Fans:** Shows CPU and GPU temperatures, fan duty percentage, and RPM. I put in Auto, Max, Quiet (0%), and manual sliders (linked or separate), plus a reset button to hand control back to the firmware. There's also a 60-second temperature graph.
-* **Curve:** Lets you edit a 6-point temperature-to-fan-speed curve, or pick from Silent, Balanced, and Aggressive presets.
+* **Curve:** Lets you drag any of the 6 points directly on the graph (or edit them below), or pick from Silent, Balanced, and Aggressive presets.
 * **Keyboard:** Live preview of the backlight, brightness slider with presets, power toggle, and 15 built-in Clevo colors. It stays in sync with the `Fn` backlight keys, and closing the window leaves your lights on.
 * **Battery:** Shows charge level, charging status, battery health percentage, and full/design capacity (or cycle count if your firmware actually reports it). You can switch between Battery Health (80% cap, restarts below 70%), Full Charge (100%), and custom start/stop thresholds.
 
@@ -63,20 +63,20 @@ Grab the package for your distro from the [Releases](https://github.com/shrey457
 
 ```bash
 # Ubuntu / Debian / Mint
-sudo apt install ./acer-control-center_1.1.0_amd64.deb
+sudo apt install ./acer-control-center_1.2.0_amd64.deb
 
 # Fedora / RHEL / openSUSE
-sudo dnf install ./acer-control-center_1.1.0_x86_64.rpm
+sudo dnf install ./acer-control-center_1.2.0_x86_64.rpm
 
 # Arch / Manjaro
-sudo pacman -U ./acer-control-center-1.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./acer-control-center-1.2.0-1-x86_64.pkg.tar.zst
 ```
 
 If you're upgrading from `1.0.0`, reboot once (or reload the `tuxedo_keyboard` module) so the updated kernel driver exposes the battery charge limit controls.
 
 ### Build from source
 
-You'll need `gcc`, `make`, `pkg-config`, GTK4 dev headers, `libcap` tools, and kernel headers for your running kernel.
+You'll need `gcc`, `make`, `pkg-config`, GTK4 and libadwaita dev headers, `libcap` tools, and kernel headers for your running kernel.
 
 ```bash
 sudo ./install.sh

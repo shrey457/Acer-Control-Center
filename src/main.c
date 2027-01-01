@@ -1,7 +1,7 @@
 /*
  * Acer Control Center for Linux
- * Unified native C + GTK4 controller for dual fans, thermal curves, and RGB keyboard backlight.
- * Works across GNOME, KDE Plasma, Cinnamon, XFCE, MATE, LXQt, Sway, and Hyprland.
+ * Native C + GTK4 + libadwaita controller for dual fans, thermal curves,
+ * RGB keyboard backlight, and battery charge limits.
  *
  * License: GPL-3.0-or-later
  */
@@ -13,17 +13,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef CLI_ONLY
-#include <gdk/gdkkeysyms.h>
-#endif
-
 static void print_usage(const char *prog) {
     printf("Usage: %s [OPTIONS]\n\n"
            "Acer Control Center for Linux (v%s)\n\n"
            "Options:\n"
            "  -v, --version            Show version\n"
            "  -h, --help               Show this help\n"
-           "      --status             Show fan, temperature, and keyboard backlight status\n"
+           "      --status             Show fan, temperature, keyboard, and battery status\n"
            "      --color VALUE        Set keyboard color by name or #RRGGBB\n"
            "      --brightness 0-255   Set keyboard brightness (clamped to 0..255)\n"
            "      --on                 Turn keyboard backlight on\n"
@@ -112,7 +108,8 @@ static int run_cli(int argc, char **argv, bool *ran_cli) {
         } else {
             printf("  Level:       %d%% (%s)\n", bs.capacity, bs.status);
             printf("  Health:      %d%%\n", bs.health_pct);
-            if (bs.cycle_count >= 0) printf("  Cycles:      %d\n", bs.cycle_count);
+            if (bs.cycle_count > 0) printf("  Cycles:      %d\n", bs.cycle_count);
+            else if (bs.full_mah > 0 && bs.design_mah > 0) printf("  Capacity:    %d / %d mAh\n", bs.full_mah, bs.design_mah);
             if (bs.has_clevo_ctl || bs.has_std_ctl) {
                 if (bs.limit_enabled) printf("  Limit:       enabled (%d%% - %d%%)\n", bs.start_pct, bs.stop_pct);
                 else printf("  Limit:       disabled (100%%)\n");
@@ -129,12 +126,13 @@ static int run_cli(int argc, char **argv, bool *ran_cli) {
             if (battery_set_limit(&bs, false, 60, 80)) printf("[+] Battery limit disabled (100%%).\n");
             else { fprintf(stderr, "[-] Failed to disable battery limit: %s\n", strerror(bs.last_err ? bs.last_err : EIO)); rc = 1; }
         } else {
-            int s = (bat_limit_val >= 80) ? 60 : (bat_limit_val - 20);
+            int s = (bat_limit_val >= 80) ? 70 : (bat_limit_val - 10);
             if (s < 10) s = 10;
             if (battery_set_limit(&bs, true, s, bat_limit_val)) printf("[+] Battery limit set to %d%% - %d%%.\n", s, bat_limit_val);
             else { fprintf(stderr, "[-] Failed to set battery limit: %s\n", strerror(bs.last_err ? bs.last_err : EIO)); rc = 1; }
         }
     }
+
     if (fan_arg) {
         if (strcmp(fan_arg, "reset") == 0 || strcmp(fan_arg, "auto") == 0) {
             if (fan_write_reset(&fs)) printf("[+] Fans restored to firmware auto.\n");
@@ -181,29 +179,17 @@ static int run_cli(int argc, char **argv, bool *ran_cli) {
 #ifndef CLI_ONLY
 
 static void install_css(GdkDisplay *display) {
-    char css[3200];
+    char css[2560];
     int pos = snprintf(css, sizeof(css),
-        ".acc-card { border: 1px solid alpha(currentColor, 0.14); border-radius: 10px; "
-        "  background-color: alpha(currentColor, 0.04); padding: 10px 12px; }"
-        ".acc-section-title { font-weight: 600; }"
-        ".acc-dim { opacity: 0.68; }"
-        ".acc-small { font-size: 0.85em; }"
-        ".acc-pill { border-radius: 99px; padding: 2px 10px; font-size: 0.82em; font-weight: 600; }"
-        ".acc-ok { color: #2ec27e; background-color: alpha(#2ec27e, 0.16); }"
-        ".acc-warn { color: #e5a50a; background-color: alpha(#e5a50a, 0.16); }"
-        ".acc-lock { color: #e01b24; background-color: alpha(#e01b24, 0.16); }"
-        ".acc-ok-text { color: #2ec27e; }"
-        ".acc-warn-text { color: #e5a50a; }"
-        ".acc-btn { padding: 10px 12px; border-radius: 8px; }"
-        ".acc-color-btn { padding: 7px 10px; border-radius: 8px; }"
-        ".acc-swatch-dot { min-width: 14px; min-height: 14px; border-radius: 99px; "
-        "  border: 1px solid alpha(currentColor, 0.25); }"
-        ".acc-selected { outline: 2px solid @theme_selected_bg_color; outline-offset: -1px; "
-        "  background-color: alpha(@theme_selected_bg_color, 0.18); }"
-        ".acc-error { background-color: alpha(#e01b24, 0.14); color: #e01b24; "
-        "  border: 1px solid alpha(#e01b24, 0.35); border-radius: 8px; padding: 8px 12px; }"
-        ".acc-info { background-color: alpha(#2ec27e, 0.14); color: #26a269; "
-        "  border: 1px solid alpha(#2ec27e, 0.35); border-radius: 8px; padding: 8px 12px; }");
+        ".acc-color-btn { padding: 5px 6px; min-height: 30px; border-radius: 8px; "
+        "  font-weight: 500; transition: background-color 120ms ease, box-shadow 120ms ease; }"
+        ".acc-swatch-dot { min-width: 12px; min-height: 12px; border-radius: 99px; "
+        "  border: 1px solid alpha(currentColor, 0.30); }"
+        ".acc-dot-6 { border-color: alpha(currentColor, 0.48); }"
+        ".acc-selected { font-weight: 600; "
+        "  box-shadow: inset 0 0 0 2px @accent_bg_color; "
+        "  background-color: alpha(@accent_bg_color, 0.12); }"
+        ".acc-selected:hover { background-color: alpha(@accent_bg_color, 0.18); }");
 
     for (size_t i = 0; i < 15 && pos > 0 && (size_t)pos < sizeof(css); i++) {
         pos += snprintf(css + pos, sizeof(css) - (size_t)pos,
@@ -211,20 +197,30 @@ static void install_css(GdkDisplay *display) {
     }
 
     GtkCssProvider *p = gtk_css_provider_new();
-#if GTK_CHECK_VERSION(4, 12, 0)
     gtk_css_provider_load_from_string(p, css);
-#else
-    gtk_css_provider_load_from_data(p, css, -1);
-#endif
     gtk_style_context_add_provider_for_display(display, GTK_STYLE_PROVIDER(p),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     g_object_unref(p);
 }
 
+static void on_theme_changed(GObject *obj, GParamSpec *pspec, gpointer data) {
+    (void)obj; (void)pspec;
+    AppState *st = (AppState *)data;
+    if (st->dial_cpu)        gtk_widget_queue_draw(st->dial_cpu);
+    if (st->dial_gpu)        gtk_widget_queue_draw(st->dial_gpu);
+    if (st->dial_f1)         gtk_widget_queue_draw(st->dial_f1);
+    if (st->dial_f2)         gtk_widget_queue_draw(st->dial_f2);
+    if (st->history_area)    gtk_widget_queue_draw(st->history_area);
+    if (st->curve_area)      gtk_widget_queue_draw(st->curve_area);
+    if (st->kbd_canvas)      gtk_widget_queue_draw(st->kbd_canvas);
+    if (st->bat_level_dial)  gtk_widget_queue_draw(st->bat_level_dial);
+    if (st->bat_health_dial) gtk_widget_queue_draw(st->bat_health_dial);
+}
+
 static void on_tab_changed(GObject *obj, GParamSpec *pspec, gpointer data) {
     (void)obj; (void)pspec;
     AppState *st = (AppState *)data;
-    const char *page = gtk_stack_get_visible_child_name(GTK_STACK(st->stack));
+    const char *page = adw_view_stack_get_visible_child_name(ADW_VIEW_STACK(st->stack));
     if (!page) return;
     if (strcmp(page, "fans") == 0) {
         gtk_widget_queue_draw(st->dial_cpu);
@@ -247,22 +243,42 @@ static gboolean poll_all_cb(gpointer data) {
         fan_update_telemetry_ui(st);
         if (st->kbd_write_id == 0)
             kbd_sync_from_hardware(st);
-        const char *page = gtk_stack_get_visible_child_name(GTK_STACK(st->stack));
+        const char *page = adw_view_stack_get_visible_child_name(ADW_VIEW_STACK(st->stack));
         if (page && strcmp(page, "battery") == 0)
             battery_update_ui(st);
     }
     return G_SOURCE_CONTINUE;
 }
 
-static gboolean on_key_pressed(GtkEventControllerKey *ctrl, guint keyval,
-                               guint keycode, GdkModifierType state, gpointer data) {
-    (void)ctrl; (void)keycode;
+static void on_banner_btn(AdwBanner *banner, gpointer data) {
+    (void)banner;
+    fan_on_unlock_clicked((AppState *)data);
+}
+
+static void action_reset_fans(GSimpleAction *a, GVariant *p, gpointer data) {
+    (void)a; (void)p;
+    fan_do_reset((AppState *)data);
+}
+
+static void action_about(GSimpleAction *a, GVariant *p, gpointer data) {
+    (void)a; (void)p;
     AppState *st = (AppState *)data;
-    if ((state & GDK_CONTROL_MASK) && (keyval == GDK_KEY_q || keyval == GDK_KEY_Q)) {
-        gtk_window_close(GTK_WINDOW(st->window));
-        return TRUE;
-    }
-    return FALSE;
+    AdwDialog *dlg = adw_about_dialog_new();
+    adw_about_dialog_set_application_name(ADW_ABOUT_DIALOG(dlg), APP_TITLE);
+    adw_about_dialog_set_application_icon(ADW_ABOUT_DIALOG(dlg), APP_ID);
+    adw_about_dialog_set_developer_name(ADW_ABOUT_DIALOG(dlg), "Shreyash");
+    adw_about_dialog_set_version(ADW_ABOUT_DIALOG(dlg), APP_VERSION);
+    adw_about_dialog_set_website(ADW_ABOUT_DIALOG(dlg), "https://github.com/shrey457/Acer-Control-Center");
+    adw_about_dialog_set_issue_url(ADW_ABOUT_DIALOG(dlg), "https://github.com/shrey457/Acer-Control-Center/issues");
+    adw_about_dialog_set_license_type(ADW_ABOUT_DIALOG(dlg), GTK_LICENSE_GPL_3_0);
+    adw_about_dialog_set_comments(ADW_ABOUT_DIALOG(dlg),
+        "Fan control, fan curves, keyboard backlighting, and battery charge limits for Acer and Clevo laptops.");
+    adw_dialog_present(dlg, st->window);
+}
+
+static void action_quit(GSimpleAction *a, GVariant *p, gpointer data) {
+    (void)a; (void)p;
+    g_application_quit(G_APPLICATION(data));
 }
 
 static void on_activate(GtkApplication *app, gpointer data) {
@@ -272,7 +288,6 @@ static void on_activate(GtkApplication *app, gpointer data) {
         return;
     }
 
-    acc_apply_portal_color_scheme();
     fan_backend_init(&st->fan);
     kbd_backend_refresh(&st->kbd);
     battery_backend_init(&st->bat);
@@ -283,61 +298,98 @@ static void on_activate(GtkApplication *app, gpointer data) {
     kbd_get_color(&st->kbd, &st->cur_r, &st->cur_g, &st->cur_b);
     if (st->cur_brightness > 0) st->saved_brightness = st->cur_brightness;
 
-    st->window = gtk_application_window_new(app);
+    st->window = adw_application_window_new(app);
     gtk_window_set_title(GTK_WINDOW(st->window), APP_TITLE);
-    gtk_window_set_default_size(GTK_WINDOW(st->window), 760, 640);
+    gtk_window_set_default_size(GTK_WINDOW(st->window), 760, 680);
     gtk_window_set_default_icon_name(APP_ID);
     gtk_window_set_icon_name(GTK_WINDOW(st->window), APP_ID);
-    gtk_widget_set_size_request(st->window, 600, 520);
+    gtk_widget_set_size_request(st->window, 420, 480);
 
     install_css(gtk_widget_get_display(st->window));
+    g_signal_connect(adw_style_manager_get_default(), "notify::dark",
+                     G_CALLBACK(on_theme_changed), st);
 
-    /* Unified HeaderBar with centered View Switcher (Fans | Curve | Keyboard) */
-    GtkWidget *header = gtk_header_bar_new();
-    st->stack = gtk_stack_new();
-    gtk_stack_set_transition_type(GTK_STACK(st->stack), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
-    gtk_stack_set_transition_duration(GTK_STACK(st->stack), 150);
+    /* Actions for hamburger menu & Ctrl+Q */
+    GSimpleAction *a_reset = g_simple_action_new("reset-fans", NULL);
+    g_signal_connect(a_reset, "activate", G_CALLBACK(action_reset_fans), st);
+    g_action_map_add_action(G_ACTION_MAP(app), G_ACTION(a_reset));
+    g_object_unref(a_reset);
 
-    GtkWidget *switcher = gtk_stack_switcher_new();
-    gtk_stack_switcher_set_stack(GTK_STACK_SWITCHER(switcher), GTK_STACK(st->stack));
-    gtk_header_bar_set_title_widget(GTK_HEADER_BAR(header), switcher);
+    GSimpleAction *a_about = g_simple_action_new("about", NULL);
+    g_signal_connect(a_about, "activate", G_CALLBACK(action_about), st);
+    g_action_map_add_action(G_ACTION_MAP(app), G_ACTION(a_about));
+    g_object_unref(a_about);
 
-    st->status_badge = gtk_label_new("Checking…");
-    gtk_widget_add_css_class(st->status_badge, "acc-pill");
-    gtk_header_bar_pack_end(GTK_HEADER_BAR(header), st->status_badge);
+    GSimpleAction *a_quit = g_simple_action_new("quit", NULL);
+    g_signal_connect(a_quit, "activate", G_CALLBACK(action_quit), app);
+    g_action_map_add_action(G_ACTION_MAP(app), G_ACTION(a_quit));
+    g_object_unref(a_quit);
 
-    st->unlock_btn = gtk_button_new_with_label("Unlock Fans");
-    g_signal_connect(st->unlock_btn, "clicked", G_CALLBACK(fan_on_unlock_clicked), st);
-    gtk_header_bar_pack_end(GTK_HEADER_BAR(header), st->unlock_btn);
+    const char *quit_accels[] = { "<Ctrl>q", NULL };
+    gtk_application_set_accels_for_action(app, "app.quit", quit_accels);
 
-    gtk_window_set_titlebar(GTK_WINDOW(st->window), header);
+    /* GNOME Clocks-style AdwToolbarView + AdwHeaderBar + wide AdwViewSwitcher */
+    GtkWidget *toolbar_view = adw_toolbar_view_new();
+    GtkWidget *header = adw_header_bar_new();
 
-    /* Main content column */
-    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    st->banner_revealer = gtk_revealer_new();
-    st->banner_label = gtk_label_new("");
-    gtk_label_set_wrap(GTK_LABEL(st->banner_label), TRUE);
-    gtk_label_set_xalign(GTK_LABEL(st->banner_label), 0.0f);
-    gtk_widget_set_margin_start(st->banner_label, 16);
-    gtk_widget_set_margin_end(st->banner_label, 16);
-    gtk_widget_set_margin_top(st->banner_label, 8);
-    gtk_revealer_set_child(GTK_REVEALER(st->banner_revealer), st->banner_label);
-    gtk_revealer_set_reveal_child(GTK_REVEALER(st->banner_revealer), FALSE);
-    gtk_box_append(GTK_BOX(outer), st->banner_revealer);
-
-    gtk_stack_add_titled(GTK_STACK(st->stack), fan_build_dashboard_tab(st), "fans", "Fans");
-    gtk_stack_add_titled(GTK_STACK(st->stack), fan_build_curve_tab(st),     "curve", "Curve");
-    gtk_stack_add_titled(GTK_STACK(st->stack), kbd_build_tab(st),           "keyboard", "Keyboard");
-    gtk_stack_add_titled(GTK_STACK(st->stack), battery_build_tab(st),       "battery", "Battery");
+    st->stack = adw_view_stack_new();
+    adw_view_stack_add_titled_with_icon(ADW_VIEW_STACK(st->stack), fan_build_dashboard_tab(st),
+                                        "fans", "Fans", "weather-windy-symbolic");
+    adw_view_stack_add_titled_with_icon(ADW_VIEW_STACK(st->stack), fan_build_curve_tab(st),
+                                        "curve", "Curve", "power-profile-balanced-symbolic");
+    adw_view_stack_add_titled_with_icon(ADW_VIEW_STACK(st->stack), kbd_build_tab(st),
+                                        "keyboard", "Keyboard", "input-keyboard-symbolic");
+    adw_view_stack_add_titled_with_icon(ADW_VIEW_STACK(st->stack), battery_build_tab(st),
+                                        "battery", "Battery", "battery-level-80-charging-symbolic");
     g_signal_connect(st->stack, "notify::visible-child-name", G_CALLBACK(on_tab_changed), st);
-    gtk_widget_set_vexpand(st->stack, TRUE);
-    gtk_box_append(GTK_BOX(outer), st->stack);
 
-    gtk_window_set_child(GTK_WINDOW(st->window), outer);
+    GtkWidget *switcher = adw_view_switcher_new();
+    adw_view_switcher_set_stack(ADW_VIEW_SWITCHER(switcher), ADW_VIEW_STACK(st->stack));
+    adw_view_switcher_set_policy(ADW_VIEW_SWITCHER(switcher), ADW_VIEW_SWITCHER_POLICY_WIDE);
+    adw_header_bar_set_title_widget(ADW_HEADER_BAR(header), switcher);
 
-    GtkEventController *keys = gtk_event_controller_key_new();
-    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key_pressed), st);
-    gtk_widget_add_controller(st->window, keys);
+    GMenu *menu = g_menu_new();
+    g_menu_append(menu, "Reset Fans to Auto", "app.reset-fans");
+    g_menu_append(menu, "About Acer Control Center", "app.about");
+    GtkWidget *menu_btn = gtk_menu_button_new();
+    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(menu_btn), "open-menu-symbolic");
+    gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(menu_btn), G_MENU_MODEL(menu));
+    gtk_widget_set_tooltip_text(menu_btn, "Main Menu");
+    g_object_unref(menu);
+    adw_header_bar_pack_end(ADW_HEADER_BAR(header), menu_btn);
+
+    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(toolbar_view), header);
+
+    st->banner = adw_banner_new("");
+    adw_banner_set_revealed(ADW_BANNER(st->banner), FALSE);
+    g_signal_connect(st->banner, "button-clicked", G_CALLBACK(on_banner_btn), st);
+    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(toolbar_view), st->banner);
+
+    st->toast_overlay = adw_toast_overlay_new();
+    adw_toast_overlay_set_child(ADW_TOAST_OVERLAY(st->toast_overlay), st->stack);
+    adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(toolbar_view), st->toast_overlay);
+
+    /* Responsive bottom switcher bar on narrow windows */
+    GtkWidget *switcher_bar = adw_view_switcher_bar_new();
+    adw_view_switcher_bar_set_stack(ADW_VIEW_SWITCHER_BAR(switcher_bar), ADW_VIEW_STACK(st->stack));
+    adw_toolbar_view_add_bottom_bar(ADW_TOOLBAR_VIEW(toolbar_view), switcher_bar);
+
+    adw_application_window_set_content(ADW_APPLICATION_WINDOW(st->window), toolbar_view);
+
+    GValue v_false = G_VALUE_INIT;
+    GValue v_true  = G_VALUE_INIT;
+    g_value_init(&v_false, G_TYPE_BOOLEAN);
+    g_value_set_boolean(&v_false, FALSE);
+    g_value_init(&v_true, G_TYPE_BOOLEAN);
+    g_value_set_boolean(&v_true, TRUE);
+
+    AdwBreakpoint *bp = adw_breakpoint_new(
+        adw_breakpoint_condition_new_length(ADW_BREAKPOINT_CONDITION_MAX_WIDTH, 600, ADW_LENGTH_UNIT_SP));
+    adw_breakpoint_add_setter(bp, G_OBJECT(switcher), "visible", &v_false);
+    adw_breakpoint_add_setter(bp, G_OBJECT(switcher_bar), "reveal", &v_true);
+    adw_application_window_add_breakpoint(ADW_APPLICATION_WINDOW(st->window), bp);
+    g_value_unset(&v_false);
+    g_value_unset(&v_true);
 
     kbd_attach_monitors(st);
     fan_update_telemetry_ui(st);
@@ -358,16 +410,18 @@ int main(int argc, char **argv) {
 #else
     AppState st;
     memset(&st, 0, sizeof(st));
+    st.last_banner_state = -1;
 
     /* Avoid loading Vulkan/LLVM/NVIDIA/Intel GPU shader stacks (~130+ MB RSS)
        for a simple hardware utility; also keeps hybrid dGPU asleep.
        Users can still override by setting GSK_RENDERER explicitly. */
     setenv("GSK_RENDERER", "cairo", 0);
 
-    GtkApplication *app = gtk_application_new(APP_ID, G_APPLICATION_DEFAULT_FLAGS);
+    AdwApplication *app = adw_application_new(APP_ID, G_APPLICATION_DEFAULT_FLAGS);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), &st);
     int rc = g_application_run(G_APPLICATION(app), argc, argv);
 
+    g_signal_handlers_disconnect_by_data(adw_style_manager_get_default(), &st);
     if (st.fan_write_id != 0) g_source_remove(st.fan_write_id);
     if (st.fan_poll_id  != 0) g_source_remove(st.fan_poll_id);
     if (st.kbd_write_id != 0) g_source_remove(st.kbd_write_id);

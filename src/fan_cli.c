@@ -153,6 +153,13 @@ int main(int argc, char *argv[]) {
         return cmd_set_both(pct);
     }
 
+    if (strcmp(argv[1], "setf") == 0) {
+        if (argc < 3) return EXIT_FAILURE;
+        int pct = parse_duty_arg(argv[2]);
+        if (pct < 0) return EXIT_FAILURE;
+        return (fan1_duty_write(pct) == 0 && fan2_duty_write(pct) == 0) ? 0 : EXIT_FAILURE;
+    }
+
     if (strcmp(argv[1], "set1") == 0) {
         if (argc < 3) { fprintf(stderr, "Usage: %s set1 <0..100>\n", NAME); return EXIT_FAILURE; }
         int pct = parse_duty_arg(argv[2]);
@@ -163,6 +170,13 @@ int main(int argc, char *argv[]) {
         return cmd_set1(pct);
     }
 
+    if (strcmp(argv[1], "set1f") == 0) {
+        if (argc < 3) return EXIT_FAILURE;
+        int pct = parse_duty_arg(argv[2]);
+        if (pct < 0) return EXIT_FAILURE;
+        return (fan1_duty_write(pct) == 0) ? 0 : EXIT_FAILURE;
+    }
+
     if (strcmp(argv[1], "set2") == 0) {
         if (argc < 3) { fprintf(stderr, "Usage: %s set2 <0..100>\n", NAME); return EXIT_FAILURE; }
         int pct = parse_duty_arg(argv[2]);
@@ -171,6 +185,13 @@ int main(int argc, char *argv[]) {
             return EXIT_FAILURE;
         }
         return cmd_set2(pct);
+    }
+
+    if (strcmp(argv[1], "set2f") == 0) {
+        if (argc < 3) return EXIT_FAILURE;
+        int pct = parse_duty_arg(argv[2]);
+        if (pct < 0) return EXIT_FAILURE;
+        return (fan2_duty_write(pct) == 0) ? 0 : EXIT_FAILURE;
     }
 
     if (strcmp(argv[1], "auto") == 0) {

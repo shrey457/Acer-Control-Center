@@ -143,61 +143,30 @@ int run_cmd_capture(char *const argv[], char *out, size_t out_cap) {
 
 #ifndef CLI_ONLY
 
-void acc_apply_portal_color_scheme(void) {
-    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
-    if (!bus) return;
-
-    GVariant *res = g_dbus_connection_call_sync(
-        bus,
-        "org.freedesktop.portal.Desktop",
-        "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.Settings",
-        "Read",
-        g_variant_new("(ss)", "org.freedesktop.appearance", "color-scheme"),
-        G_VARIANT_TYPE("(v)"),
-        G_DBUS_CALL_FLAGS_NONE,
-        200,
-        NULL,
-        NULL);
-
-    if (res) {
-        GVariant *outer = NULL;
-        g_variant_get(res, "(v)", &outer);
-        if (outer) {
-            guint32 scheme = 0;
-            if (g_variant_is_of_type(outer, G_VARIANT_TYPE_UINT32)) {
-                g_variant_get(outer, "u", &scheme);
-            } else if (g_variant_is_of_type(outer, G_VARIANT_TYPE_VARIANT)) {
-                GVariant *inner = g_variant_get_variant(outer);
-                if (inner && g_variant_is_of_type(inner, G_VARIANT_TYPE_UINT32))
-                    g_variant_get(inner, "u", &scheme);
-                if (inner) g_variant_unref(inner);
-            }
-            GtkSettings *settings = gtk_settings_get_default();
-            if (settings) {
-#if GTK_CHECK_VERSION(4, 20, 0)
-                if (scheme == 1)
-                    g_object_set(settings, "gtk-interface-color-scheme", GTK_INTERFACE_COLOR_SCHEME_DARK, NULL);
-                else if (scheme == 2)
-                    g_object_set(settings, "gtk-interface-color-scheme", GTK_INTERFACE_COLOR_SCHEME_LIGHT, NULL);
-#else
-                if (scheme == 1)
-                    g_object_set(settings, "gtk-application-prefer-dark-theme", TRUE, NULL);
-                else if (scheme == 2)
-                    g_object_set(settings, "gtk-application-prefer-dark-theme", FALSE, NULL);
-#endif
-            }
-            g_variant_unref(outer);
-        }
-        g_variant_unref(res);
-    }
-    g_object_unref(bus);
+bool acc_is_dark(void) {
+    return adw_style_manager_get_dark(adw_style_manager_get_default());
 }
 
-bool acc_widget_is_dark(GtkWidget *w) {
-    GdkRGBA fg;
-    gtk_widget_get_color(w, &fg);
-    return (0.2126 * fg.red + 0.7152 * fg.green + 0.0722 * fg.blue) > 0.5;
+void acc_semantic_color(AccColor c, bool is_dark, double *r, double *g, double *b) {
+    switch (c) {
+        case ACC_COL_GREEN:
+            if (is_dark) { *r = 0.20; *g = 0.82; *b = 0.48; }
+            else         { *r = 0.15; *g = 0.64; *b = 0.41; }
+            break;
+        case ACC_COL_AMBER:
+            if (is_dark) { *r = 0.90; *g = 0.65; *b = 0.04; }
+            else         { *r = 0.76; *g = 0.50; *b = 0.02; }
+            break;
+        case ACC_COL_RED:
+            if (is_dark) { *r = 0.88; *g = 0.11; *b = 0.14; }
+            else         { *r = 0.75; *g = 0.11; *b = 0.16; }
+            break;
+        case ACC_COL_BLUE:
+        default:
+            if (is_dark) { *r = 0.21; *g = 0.52; *b = 0.89; }
+            else         { *r = 0.11; *g = 0.44; *b = 0.85; }
+            break;
+    }
 }
 
 void acc_rounded_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
@@ -212,21 +181,15 @@ void acc_rounded_rect(cairo_t *cr, double x, double y, double w, double h, doubl
 }
 
 void acc_show_banner(AppState *st, const char *msg, bool is_error) {
-    if (!st->banner_revealer || !st->banner_label) return;
-    gtk_label_set_text(GTK_LABEL(st->banner_label), msg);
-    if (is_error) {
-        gtk_widget_remove_css_class(st->banner_label, "acc-info");
-        gtk_widget_add_css_class(st->banner_label, "acc-error");
-    } else {
-        gtk_widget_remove_css_class(st->banner_label, "acc-error");
-        gtk_widget_add_css_class(st->banner_label, "acc-info");
-    }
-    gtk_revealer_set_reveal_child(GTK_REVEALER(st->banner_revealer), TRUE);
+    (void)is_error;
+    if (!st->toast_overlay || !msg || !msg[0]) return;
+    AdwToast *toast = adw_toast_new(msg);
+    adw_toast_set_timeout(toast, is_error ? 5 : 2);
+    adw_toast_overlay_add_toast(ADW_TOAST_OVERLAY(st->toast_overlay), toast);
 }
 
 void acc_hide_banner(AppState *st) {
-    if (st->banner_revealer)
-        gtk_revealer_set_reveal_child(GTK_REVEALER(st->banner_revealer), FALSE);
+    (void)st;
 }
 
 #endif /* CLI_ONLY */

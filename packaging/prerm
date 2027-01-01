@@ -2,7 +2,7 @@
 set -e
 
 MODULE="acer-control-center"
-VERSION="1.1.0"
+VERSION="1.2.0"
 
 # Run cleanup on package removal (Debian: remove/deconfigure, RPM: 0)
 case "$1" in
@@ -33,6 +33,13 @@ case "$1" in
         if command -v dkms >/dev/null 2>&1; then
             dkms remove -m "${MODULE}" -v "${VERSION}" --all >/dev/null 2>&1 || true
         fi
+        ;;
+    upgrade|1)
+        # Cleanly unregister old DKMS version on upgrade (do NOT turn off LEDs or reset fans)
+        if command -v dkms >/dev/null 2>&1; then
+            dkms remove -m "${MODULE}" -v "${VERSION}" --all >/dev/null 2>&1 || true
+        fi
+        rm -rf "/var/lib/dkms/${MODULE}/${VERSION}" >/dev/null 2>&1 || true
         ;;
 esac
 

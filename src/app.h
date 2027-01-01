@@ -10,7 +10,7 @@
 
 #define APP_ID      "io.github.shrey457.AcerControlCenter"
 #define APP_TITLE   "Acer Control Center"
-#define APP_VERSION "1.1.0"
+#define APP_VERSION "1.2.0"
 
 #define MAX_ZONES   8
 #define PATH_CAP    512
@@ -72,7 +72,10 @@ typedef struct {
     FanMode mode;
     bool linked_fans;
     bool block_fan_ui;
-    int auto_duty;
+    bool block_curve_ui;
+    int  hover_curve_pt;
+    int  drag_curve_pt;
+    int  auto_duty;
     int ring[3];
     int ring_idx;
     int ring_fill;
@@ -133,7 +136,7 @@ void battery_backend_refresh(BatteryState *bs);
 bool battery_set_limit(BatteryState *bs, bool enable, int start_pct, int stop_pct);
 
 #ifndef CLI_ONLY
-#include <gtk/gtk.h>
+#include <adwaita.h>
 
 typedef struct {
     FanState     fan;
@@ -141,20 +144,19 @@ typedef struct {
     BatteryState bat;
 
     GtkWidget *window;
-    GtkWidget *stack;
-    GtkWidget *status_badge;
-    GtkWidget *unlock_btn;
-    GtkWidget *banner_revealer;
-    GtkWidget *banner_label;
+    GtkWidget *stack;          /* AdwViewStack */
+    GtkWidget *toast_overlay;  /* AdwToastOverlay */
+    GtkWidget *banner;         /* AdwBanner (Secure Boot / read-only / unsupported) */
+    int        last_banner_state;
 
     /* Fan & Curve widgets */
     GtkWidget *dial_cpu, *dial_gpu, *dial_f1, *dial_f2;
     GtkWidget *sub_cpu, *sub_gpu, *sub_f1, *sub_f2;
-    GtkWidget *btn_mode[4];
-    GtkWidget *custom_panel;
+    GtkWidget *fan_mode_group; /* AdwToggleGroup */
+    GtkWidget *custom_group;   /* AdwPreferencesGroup */
     GtkWidget *slider_f1, *slider_f2;
     GtkWidget *lbl_f1, *lbl_f2;
-    GtkWidget *chk_link;
+    GtkWidget *row_link;       /* AdwSwitchRow */
     GtkWidget *history_area;
     GtkWidget *curve_area;
     GtkWidget *spin_t[CURVE_PTS];
@@ -166,11 +168,10 @@ typedef struct {
 
     /* Keyboard widgets */
     GtkWidget *kbd_canvas;
-    GtkWidget *kbd_power_btn;
+    GtkWidget *kbd_power_row;  /* AdwSwitchRow */
     GtkWidget *kbd_slider;
     GtkWidget *kbd_brt_label;
-    GtkWidget *kbd_color_label;
-    GtkWidget *kbd_status_label;
+    GtkWidget *kbd_color_group;/* AdwPreferencesGroup */
     GtkWidget *kbd_color_btns[15];
     uint8_t    cur_r, cur_g, cur_b;
     int        cur_brightness;
@@ -178,7 +179,6 @@ typedef struct {
     int        pending_kbd_brt;
     bool       block_kbd_ui;
     guint      kbd_write_id;
-    guint      kbd_poll_id;
     GFileMonitor *mon_brt;
     GFileMonitor *mon_col;
 
@@ -187,19 +187,26 @@ typedef struct {
     GtkWidget *bat_health_dial;
     GtkWidget *bat_status_lbl;
     GtkWidget *bat_cycles_lbl;
-    GtkWidget *bat_mode_lbl;
-    GtkWidget *bat_mode_btns[3];
-    GtkWidget *bat_custom_panel;
-    GtkWidget *bat_start_spin;
-    GtkWidget *bat_stop_spin;
-    GtkWidget *bat_apply_btn;
+    GtkWidget *bat_mode_group;    /* AdwPreferencesGroup */
+    GtkWidget *bat_mode_toggle;   /* AdwToggleGroup */
+    GtkWidget *bat_custom_group;  /* AdwPreferencesGroup */
+    GtkWidget *bat_start_row;     /* AdwSpinRow */
+    GtkWidget *bat_stop_row;      /* AdwSpinRow */
+    GtkWidget *bat_apply_row;     /* AdwButtonRow */
     int        bat_ui_mode;
     bool       block_bat_ui;
 } AppState;
 
-/* common.c (GTK/Cairo helpers) */
-void acc_apply_portal_color_scheme(void);
-bool acc_widget_is_dark(GtkWidget *w);
+/* common.c (GTK/Adwaita/Cairo helpers) */
+typedef enum {
+    ACC_COL_BLUE = 0,
+    ACC_COL_GREEN,
+    ACC_COL_AMBER,
+    ACC_COL_RED
+} AccColor;
+
+bool acc_is_dark(void);
+void acc_semantic_color(AccColor c, bool is_dark, double *r, double *g, double *b);
 void acc_rounded_rect(cairo_t *cr, double x, double y, double w, double h, double r);
 void acc_show_banner(AppState *st, const char *msg, bool is_error);
 void acc_hide_banner(AppState *st);
@@ -211,14 +218,11 @@ void       fan_update_status_badge(AppState *st);
 void       fan_update_telemetry_ui(AppState *st);
 void       fan_set_mode(AppState *st, FanMode mode, bool user_action);
 void       fan_do_reset(AppState *st);
-void       fan_on_unlock_clicked(GtkButton *btn, gpointer data);
+void       fan_on_unlock_clicked(AppState *st);
 
 /* kbd_ui.c */
 GtkWidget *kbd_build_tab(AppState *st);
 void       kbd_sync_from_hardware(AppState *st);
-void       kbd_toggle_power(AppState *st);
-void       kbd_cycle_color(AppState *st);
-void       kbd_step_brightness(AppState *st, int delta);
 void       kbd_attach_monitors(AppState *st);
 
 /* battery_ui.c */

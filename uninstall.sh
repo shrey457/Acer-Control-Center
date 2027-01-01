@@ -9,7 +9,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 MODULE="acer-control-center"
-VERSION="1.1.0"
+VERSION="1.2.0"
 
 echo "==> Stopping app, resetting fans to EC auto, and turning off backlight LEDs..."
 pkill -x acer-control-center >/dev/null 2>&1 || true
@@ -34,6 +34,17 @@ fi
 echo "==> Removing DKMS registration and installed files..."
 if command -v dkms >/dev/null 2>&1; then
     dkms remove -m "${MODULE}" -v "${VERSION}" --all >/dev/null 2>&1 || true
+fi
+if [ -d "/var/lib/dkms/${MODULE}" ]; then
+    for vdir in "/var/lib/dkms/${MODULE}"/*; do
+        [ -d "${vdir}" ] || continue
+        oldver="$(basename "${vdir}")"
+        case "${oldver}" in
+            kernel-*|original_module) continue ;;
+        esac
+        dkms remove -m "${MODULE}" -v "${oldver}" --all >/dev/null 2>&1 || true
+    done
+    rm -rf "/var/lib/dkms/${MODULE}"
 fi
 
 for mod in tuxedo_keyboard clevo_wmi clevo_acpi tuxedo_io uniwill_wmi; do

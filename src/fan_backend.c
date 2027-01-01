@@ -175,6 +175,8 @@ void fan_backend_init(FanState *fs) {
     memcpy(fs->curve, defaults, sizeof(defaults));
     fs->linked_fans = true;
     fs->mode = MODE_AUTO;
+    fs->hover_curve_pt = -1;
+    fs->drag_curve_pt = -1;
     fs->locked_down = fan_is_kernel_locked_down();
 
     static const char *const candidates[] = {
@@ -194,7 +196,7 @@ void fan_backend_init(FanState *fs) {
 
 Telemetry fan_poll_telemetry(FanState *fs) {
     Telemetry t = {0};
-    if (fs->has_cli) {
+    if (fs->has_cli && !fs->locked_down) {
         char buf[512] = {0};
         if (run_fan_cli(fs, "json", NULL, buf, sizeof(buf)) == 0) {
             int cpu = 0, gpu = 0, d1 = 0, d2 = 0, r1 = 0, r2 = 0;
@@ -216,6 +218,7 @@ Telemetry fan_poll_telemetry(FanState *fs) {
             }
         }
     }
+    fs->has_direct_io = false;
     t.cpu = read_cpu_sysfs();
     t.gpu = read_gpu_sysfs();
     t.ec_ok = false;
@@ -227,7 +230,7 @@ bool fan_write_speed(const FanState *fs, int which, int pct) {
     pct = clamp_int(pct, 0, 100);
     char num[16];
     snprintf(num, sizeof(num), "%d", pct);
-    const char *cmd = (which == 0) ? "set" : (which == 1 ? "set1" : "set2");
+    const char *cmd = (which == 0) ? "setf" : (which == 1 ? "set1f" : "set2f");
     return run_fan_cli(fs, cmd, num, NULL, 0) == 0;
 }
 
